@@ -13,6 +13,7 @@
   const NB_SECTIONS = SECTIONS.length;
   const bookLabel = (s) => "Livre : " + s.book.charAt(0).toLowerCase() + s.book.slice(1);
   const XP = { exercice: 10, mini: 25, projet: 50 };
+  const LIVRE_PDF = "livre/Maitriser-Python.pdf";
   const TYPE_LABEL = { exercice: "Exercice", mini: "Mini-projet", projet: "Projet" };
   const LEVEL_XP = 150;
   const LEVEL_TITLES = ["Curieux", "Débutant", "Apprenti", "Apprenti confirmé", "Codeur", "Codeur confirmé", "Développeur junior", "Développeur", "Développeur confirmé", "Expert en herbe", "Pythonnn"];
@@ -184,7 +185,7 @@
     let view = hash, node;
     if (hash.startsWith("section-")) { const s = SECTIONS.find((x) => x.id === hash.slice(8)); node = s ? viewSection(s) : null; view = "parcours"; }
     else if (hash.startsWith("defi-")) { const c = BY_ID[hash.slice(5)]; node = c ? viewChallenge(c) : null; view = "parcours"; }
-    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, musique: viewMusic }[hash] || (() => null))();
+    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, musique: viewMusic, apropos: viewAbout, mentions: viewLegal }[hash] || (() => null))();
     if (!node) { location.replace("#accueil"); return; }
     app.replaceChildren(node);
     animateView(node);
@@ -213,6 +214,59 @@
     try { console.log("%cPythonnn%c · une création de DZ. Don'N", "color:#f2c84b;font-weight:700", "color:#77aef0"); } catch (e) {}
   })();
 
+  /* ---------- à propos & FAQ ---------- */
+  function viewAbout() {
+    const faq = [
+      ["Faut-il déjà savoir programmer ?", "Non. La section 1 part de zéro : afficher un texte, utiliser des variables, prendre des décisions. Chaque notion est expliquée avant d'être utilisée."],
+      ["Combien ça coûte ?", "Rien. Le site et le livre en PDF sont gratuits, sans publicité et sans compte à créer."],
+      ["Faut-il installer quelque chose ?", "Non pour commencer : Python s'exécute directement dans ton navigateur (environ 10 Mo téléchargés au premier défi). Pour les projets, le livre explique comment installer Python et VS Code sur ton ordinateur."],
+      ["Comment mes réponses sont-elles corrigées ?", "Chaque défi a des tests automatiques. Quand tu cliques sur « Vérifier », ton code est exécuté et comparé aux résultats attendus. En cas d'erreur, le site t'explique le problème en français."],
+      ["Je suis bloqué sur un défi, que faire ?", "Ouvre les indices, un par un. Après trois essais, une solution possible devient consultable. Note ton blocage dans le journal : relire ses difficultés résolues est très motivant."],
+      ["Où sont enregistrés mes progrès ?", "Uniquement dans ton navigateur, sur ton appareil. Pour changer d'appareil, utilise « Exporter ma progression » sur l'accueil, puis « Importer » sur l'autre appareil."],
+      ["Combien de temps faut-il ?", "À raison de quelques heures par semaine, compte quelques mois pour tout le parcours. Mieux vaut un peu chaque jour qu'une longue séance par semaine."],
+      ["Ça marche sur téléphone ?", "Oui, tout le site fonctionne sur téléphone. Pour écrire beaucoup de code, un ordinateur reste plus confortable."],
+    ];
+    return h("section", { class: "view" },
+      h("div", null, h("div", { class: "eyebrow", text: "À propos" }), h("h1", { style: "margin-top:6px", text: "Apprendre Python, vraiment" }),
+        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "Pythonnn s'adresse à toute personne qui veut apprendre Python : débutant complet, étudiant, professionnel en reconversion ou simple curieux. On apprend en écrivant du vrai code, pas en regardant des vidéos." })),
+      h("div", { class: "three" },
+        aboutStep("1", "Lis le chapitre", "Le livre « Maîtriser Python » explique chaque notion pas à pas. Chaque chapitre correspond à une section du site."),
+        aboutStep("2", "Relève les défis", "Écris ton code dans le navigateur. Il est exécuté et vérifié immédiatement, et la section suivante se débloque quand tout fonctionne."),
+        aboutStep("3", "Construis tes projets", "Des mini-projets dans chaque section, puis 8 grands projets professionnels, jusqu'à ton propre portfolio en ligne.")),
+      h("div", { class: "panel book-panel" },
+        h("div", { class: "book-cover", "aria-hidden": "true", html: '<span>Maîtriser</span><b>Python</b><i></i>' }),
+        h("div", { class: "book-info" },
+          h("h2", { text: "Le livre est gratuit" }),
+          h("p", { class: "muted", text: "Télécharge-le et garde-le à côté de toi : 15 chapitres, des centaines d'exemples et 8 grands projets, dans le même ordre que le parcours." }),
+          h("div", { class: "row" }, h("a", { class: "btn go", href: LIVRE_PDF, download: "Maitriser-Python.pdf", target: "_blank", rel: "noopener", html: I.book + "Télécharger le livre (PDF)" })))),
+      h("div", { class: "panel" }, h("h2", { text: "Questions fréquentes" }),
+        h("div", { class: "faq" }, faq.map(([q, r]) => h("details", null, h("summary", { text: q }), h("p", { class: "muted", text: r }))))),
+      h("div", { class: "row", style: "justify-content:center" }, h("a", { class: "btn go", href: "#parcours", html: I.play + "Commencer le parcours" })));
+  }
+  const aboutStep = (n, t, d) => h("div", { class: "panel about-step" }, h("span", { class: "about-n", text: n }), h("h3", { text: t }), h("p", { class: "muted", text: d }));
+
+  /* ---------- mentions légales & confidentialité ---------- */
+  function viewLegal() {
+    const bloc = (titre, paras) => h("div", { class: "panel legal" }, h("h2", { text: titre }), paras.map((p) => h("p", { html: p })));
+    return h("section", { class: "view" },
+      h("div", null, h("div", { class: "eyebrow", text: "Informations" }), h("h1", { style: "margin-top:6px", text: "Mentions légales et confidentialité" }),
+        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "En bref : pas de compte, pas de cookie publicitaire, pas de mesure d'audience. Tes progrès restent sur ton appareil." })),
+      bloc("Éditeur", ["Pythonnn est un projet éducatif personnel et non commercial, proposé gratuitement."]),
+      bloc("Hébergement", ["Le site est hébergé par Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis (vercel.com)."]),
+      bloc("Tes données", [
+        "Pythonnn ne possède <b>aucun serveur ni base de données</b> : rien de ce que tu écris n'est envoyé à l'éditeur du site.",
+        "Ta progression, ton code, ton journal et tes réglages sont enregistrés dans le <b>stockage local de ton navigateur</b> (localStorage). Les morceaux de musique que tu ajoutes restent dans ton navigateur (IndexedDB) et ne sont jamais envoyés en ligne.",
+        "Tu peux tout effacer à tout moment avec « Tout recommencer » sur l'accueil, ou en supprimant les données du site dans les réglages de ton navigateur.",
+      ]),
+      bloc("Services tiers", [
+        "Pour fonctionner, le site charge des fichiers depuis des services publics : les polices de caractères (Google Fonts), l'éditeur de code (cdnjs, Cloudflare) et le moteur Python (jsDelivr). Comme pour tout site web, ces services reçoivent l'adresse IP de ton appareil au moment du téléchargement.",
+        "L'hébergeur peut conserver des journaux techniques (adresse IP, date, page demandée) pour la sécurité du service.",
+      ]),
+      bloc("Cookies", ["Pythonnn n'utilise aucun cookie publicitaire ni outil de mesure d'audience. Aucun bandeau de consentement n'est donc nécessaire."]),
+      bloc("Propriété intellectuelle", ["Les textes, exercices et le livre « Maîtriser Python » sont mis à disposition pour un usage personnel et éducatif. Le code que tu écris t'appartient."]),
+      h("p", { class: "muted", style: "font-size:13px", text: "Dernière mise à jour : novembre 2026." }));
+  }
+
   /* ---------- accueil ---------- */
   function viewHome() {
     const lv = level(), nx = nextChallenge(), x = xp();
@@ -239,6 +293,14 @@
           h("a", { class: "btn go", href: "#defi-" + nx.id, html: I.play + "Continuer" }),
         ] : [h("h2", { text: "Bravo, tu as terminé les " + NB_SECTIONS + " sections !" }), h("p", { class: "muted", text: "Ton portfolio est en ligne : partage-le ! Relis ton journal pour mesurer le chemin parcouru." })]));
     v.append(hero);
+    v.append(h("div", { class: "panel book-panel" },
+      h("div", { class: "book-cover", "aria-hidden": "true", html: '<span>Maîtriser</span><b>Python</b><i></i>' }),
+      h("div", { class: "book-info" },
+        h("div", { class: "eyebrow", text: "Le livre du parcours" }),
+        h("h2", { text: "Maîtriser Python, de zéro au niveau professionnel" }),
+        h("p", { class: "muted", text: "Télécharge le livre avant de commencer : chaque chapitre correspond à une section du site, avec les explications, les exercices et les projets." }),
+        h("div", { class: "row", style: "gap:10px;flex-wrap:wrap" },
+          h("a", { class: "btn go", href: LIVRE_PDF, download: "Maitriser-Python.pdf", target: "_blank", rel: "noopener", html: I.book + "Télécharger le livre (PDF)" })))));
 
     const heat = h("div", { class: "heat", "aria-label": "Jours d'activité sur les 26 dernières semaines" });
     const end = new Date(), start = new Date(); start.setDate(end.getDate() - 7 * 26 + 1); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
@@ -337,7 +399,7 @@
     const v = h("section", { class: "view" });
     v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›", h("span", { text: "Phase " + phase.id + " · " + phase.name })));
     v.append(h("div", { class: "sec-head" },
-      h("div", { style: "flex:1;min-width:240px" }, h("div", { class: "row", style: "gap:8px" }, h("span", { class: "eyebrow", text: "Section " + s.n }), h("span", { class: "book-chip", html: I.book + esc(bookLabel(s)) })), h("h1", { style: "margin-top:4px", text: s.title }), h("p", { class: "muted", style: "margin-top:6px", text: s.goal })),
+      h("div", { style: "flex:1;min-width:240px" }, h("div", { class: "row", style: "gap:8px" }, h("span", { class: "eyebrow", text: "Section " + s.n }), h("a", { class: "book-chip", href: LIVRE_PDF, target: "_blank", rel: "noopener", title: "Ouvrir le livre (PDF)", html: I.book + esc(bookLabel(s)) })), h("h1", { style: "margin-top:4px", text: s.title }), h("p", { class: "muted", style: "margin-top:6px", text: s.goal })),
       h("div", null, h("div", { class: "muted", style: "font-size:13px;margin-bottom:6px", text: cnt + " / " + tot + " défis réussis" }), h("div", { class: "bar" }, h("i", { style: "width:" + (cnt / tot * 100) + "%" })))));
 
     const lesson = h("div", { class: "panel lesson" },
@@ -810,9 +872,9 @@
       return [
         h("div", { class: "eyebrow", text: "Bienvenue sur Pythonnn" }),
         h("h2", { text: "Apprends Python en écrivant du vrai code" }),
-        h("p", { class: "muted", text: "26 sections, des bases à la programmation orientée objet, puis de vrais projets. Chaque défi est vérifié automatiquement : la suite se débloque quand ton code fonctionne." }),
+        h("p", { class: "muted", text: "23 sections, des premières lignes de code aux projets professionnels, avec un livre gratuit. Chaque défi est vérifié automatiquement : la suite se débloque quand ton code fonctionne." }),
         inp,
-        h("div", { class: "actions" }, h("button", { class: "btn go", type: "button", text: "C'est parti", onclick: go })),
+        h("div", { class: "actions" }, h("a", { class: "btn ghost", href: "#apropos", onclick: () => close(), text: "Comment ça marche ?" }), h("button", { class: "btn go", type: "button", text: "C'est parti", onclick: go })),
       ];
     });
   }

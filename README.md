@@ -2,7 +2,7 @@
 
 **Apprendre Python en écrivant du vrai code, section après section.**
 
-Pythonnn est un site d'apprentissage de Python en français, inspiré de Duolingo, et le compagnon du livre **« Maîtriser Python »** : chaque chapitre du livre correspond à une section du site (« Pratiquez sur Pythonnn : section N »). Chaque section contient une leçon et des défis de code. Tu écris ton programme directement dans le navigateur, il est exécuté et vérifié automatiquement, et la section suivante ne se débloque que lorsque tous tes défis sont réussis.
+Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous, et le compagnon du livre **« Maîtriser Python »** : chaque chapitre du livre correspond à une section du site (« Pratiquez sur Pythonnn : section N »). Chaque section contient une leçon et des défis de code. Tu écris ton programme directement dans le navigateur, il est exécuté et vérifié automatiquement, et la section suivante ne se débloque que lorsque tous tes défis sont réussis.
 
 ![HTML](https://img.shields.io/badge/HTML-CSS-4f8fd6) ![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-f2c84b) ![Pyodide](https://img.shields.io/badge/Python-Pyodide%200.26-3776AB?logo=python&logoColor=white) ![Vercel](https://img.shields.io/badge/h%C3%A9berg%C3%A9%20sur-Vercel-000?logo=vercel)
 
@@ -19,6 +19,9 @@ Pythonnn est un site d'apprentissage de Python en français, inspiré de Duoling
 - **Journal d'apprentissage** pour noter difficultés et victoires.
 - **Mémo Git & GitHub** et, dans chaque section, les commandes exactes pour publier son projet.
 - **Ma musique de travail** : chacun ajoute ses propres morceaux depuis son ordinateur ou son téléphone (gardés dans le navigateur), avec un minuteur de concentration.
+- **Le livre à télécharger** (PDF), directement depuis la page d'accueil.
+- **Pages « À propos et FAQ » et « Mentions légales et confidentialité »**, et un bel aperçu quand on partage le lien (réseaux sociaux, messageries).
+- **Accessible** : navigation au clavier, lien « Aller au contenu », contrastes vérifiés, mise en page testée sur téléphone.
 - **Image de fond** « constellation de code » et un petit secret caché quelque part dans le site…
 - **Animé** : apparitions en cascade, barres de progression qui se remplissent, compteurs qui défilent, « +XP » qui s'envole, confettis et section qui s'illumine quand elle se débloque (tout se calme si l'appareil demande moins d'animations).
 - Fonctionne sur **ordinateur et téléphone**. Thème sombre.
@@ -36,6 +39,8 @@ pythonnn/
 ├── index.html              # la page unique du site
 ├── favicon.svg
 ├── img/fond.svg            # l'image de fond
+├── img/apercu.jpg          # l'image d'aperçu du lien partagé
+├── livre/                  # le livre en PDF (téléchargeable depuis l'accueil)
 ├── vercel.json             # réglages d'hébergement (cache)
 ├── css/style.css           # le design (thème sombre)
 └── js/
