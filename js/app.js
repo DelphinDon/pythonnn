@@ -45,6 +45,12 @@
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     run: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
     bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   };
 
   /* ---------- état ---------- */
@@ -59,6 +65,68 @@
     if (now) w(); else saveT = setTimeout(w, 400);
   }
   window.addEventListener("pagehide", () => save(true));
+
+  /* ---------- réglages (propres à chaque appareil) ---------- */
+  const PKEY = "pythonnn:prefs";
+  const PDEF = { theme: "dark", text: "normal", motion: "auto", bg: true, edSize: 14, edWrap: false, sound: true, vol: 0.6, playerMin: false, git: "web", remind: false, remindAt: "19:00" };
+  let P = Object.assign({}, PDEF);
+  try { const raw = localStorage.getItem(PKEY); if (raw) P = Object.assign({}, PDEF, JSON.parse(raw)); } catch (e) {}
+  const mq = (q) => (window.matchMedia ? window.matchMedia(q) : { matches: false });
+  const darkMQ = mq("(prefers-color-scheme: dark)"), motionMQ = mq("(prefers-reduced-motion: reduce)");
+  const REDUCED = () => P.motion === "reduce" || (P.motion === "auto" && motionMQ.matches);
+  function applyPrefs() {
+    const root = document.documentElement;
+    const theme = P.theme === "auto" ? (darkMQ.matches ? "dark" : "light") : P.theme;
+    root.dataset.theme = theme;
+    root.dataset.text = P.text;
+    root.dataset.motion = REDUCED() ? "reduce" : "full";
+    root.dataset.bg = P.bg ? "on" : "off";
+    root.style.setProperty("--ed-size", P.edSize + "px");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#f4f6fa" : "#0a101b");
+  }
+  function savePrefs() { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); }
+  [darkMQ, motionMQ].forEach((m) => m.addEventListener && m.addEventListener("change", applyPrefs));
+  applyPrefs();
+
+  /* ---------- sons (synthétisés, aucun fichier à télécharger) ---------- */
+  const Sfx = (function () {
+    let ac = null;
+    function ctx() {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
+      if (!ac) ac = new A();
+      if (ac.state === "suspended") ac.resume();
+      return ac;
+    }
+    // [fréquence, début (s), durée (s), forme, volume, glissando]
+    const SONS = {
+      success: [[523.25, 0, 0.14], [659.25, 0.09, 0.14], [783.99, 0.18, 0.34]],
+      error: [[329.63, 0, 0.16, "triangle", 0.45], [246.94, 0.13, 0.34, "triangle", 0.45, 220]],
+      unlock: [[523.25, 0, 0.12], [659.25, 0.08, 0.12], [783.99, 0.16, 0.12], [1046.5, 0.24, 0.55], [1318.5, 0.38, 0.6, "sine", 0.22]],
+      level: [[392, 0, 0.12], [523.25, 0.1, 0.12], [659.25, 0.2, 0.12], [783.99, 0.3, 0.12], [1046.5, 0.42, 0.7, "triangle", 0.5], [1567.98, 0.42, 0.7, "sine", 0.15]],
+      hint: [[880, 0, 0.18, "sine", 0.28], [1174.66, 0.08, 0.28, "sine", 0.2]],
+      tap: [[740, 0, 0.07, "sine", 0.22]],
+      timer: [[880, 0, 0.2, "sine", 0.4], [880, 0.25, 0.2, "sine", 0.4], [1174.66, 0.5, 0.45, "sine", 0.4]],
+    };
+    function note(a, out, f, t, d, type, g, f2) {
+      const o = a.createOscillator(), e = a.createGain(), t0 = a.currentTime + 0.01 + t;
+      o.type = type || "triangle"; o.frequency.setValueAtTime(f, t0);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+      e.gain.setValueAtTime(0.0001, t0);
+      e.gain.exponentialRampToValueAtTime(g || 0.5, t0 + 0.015);
+      e.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(e).connect(out); o.start(t0); o.stop(t0 + d + 0.05);
+    }
+    function play(name, force) {
+      if (!P.sound && !force) return;
+      try {
+        const a = ctx(); if (!a) return;
+        const out = a.createGain(); out.gain.value = Math.max(0, Math.min(1, +P.vol || 0)) * 0.55; out.connect(a.destination);
+        (SONS[name] || []).forEach(([f, t, d, type, g, f2]) => note(a, out, f, t, d, type, g, f2));
+      } catch (e) {}
+    }
+    return { play };
+  })();
 
   /* ---------- outils ---------- */
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -124,7 +192,8 @@
   const sectionCount = (s) => s.challenges.filter((c) => isDone(c.id)).length;
   function sectionUnlocked(s) { const i = SECTIONS.indexOf(s); return i === 0 || sectionDone(SECTIONS[i - 1]); }
   function challengeUnlocked(c) { return sectionUnlocked(c.section) && (c.ci === 0 || isDone(c.section.challenges[c.ci - 1].id)); }
-  const xp = () => ALL.filter((c) => isDone(c.id)).reduce((a, c) => a + XP[c.type], 0);
+  const earnedXp = () => ALL.filter((c) => isDone(c.id)).reduce((a, c) => a + XP[c.type], 0);
+  const xp = () => Math.max(0, earnedXp() - (S.repair ? S.repair.xp : 0));
   const nextChallenge = () => ALL.find((c) => !isDone(c.id));
   function level() { const x = xp(); const n = Math.floor(x / LEVEL_XP) + 1; return { n, title: LEVEL_TITLES[Math.min(n - 1, LEVEL_TITLES.length - 1)], into: x % LEVEL_XP }; }
   function streak() {
@@ -134,11 +203,47 @@
     return n;
   }
 
+  /* ---------- série : jour manqué et mission de rattrapage ----------
+     Rater un jour arrête la série et retire des XP (10 par jour manqué, 30 au plus).
+     Pour les récupérer : réussir à nouveau, de mémoire, un défi déjà réussi.
+     Si au plus 2 jours manquent, la mission comble aussi les trous et la série continue. */
+  const addDays = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return todayKey(d); };
+  const dayDiff = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+  function streakEnding(k) { let n = 0; while (S.days[k]) { n++; k = addDays(k, -1); } return n; }
+  function holesSince(from) { const out = [], today = todayKey(); for (let k = addDays(from, 1); k < today; k = addDays(k, 1)) if (!S.days[k]) out.push(k); return out; }
+  function pickRepair(not) {
+    const done = ALL.filter((c) => isDone(c.id) && c.id !== not);
+    const pool = done.filter((c) => c.type !== "projet");
+    const list = (pool.length ? pool : done).slice(-30);
+    return list.length ? list[(Math.random() * list.length) | 0].id : null;
+  }
+  function checkStreak() {
+    if (S.repair && !BY_ID[S.repair.cid]) delete S.repair;
+    const today = todayKey();
+    let L = null; for (const d in S.days) if (d < today && (!L || d > L)) L = d;
+    if (!L || dayDiff(L, today) - 1 < 1) return;
+    if (S.gapFrom && L <= S.gapFrom) return;
+    S.gapFrom = L;
+    const missed = dayDiff(L, today) - 1, earned = earnedXp();
+    if (earned > 0) {
+      const prev = S.repair, cid = prev ? prev.cid : pickRepair();
+      if (cid) S.repair = { cid, xp: Math.min((prev ? prev.xp : 0) + Math.min(10 * missed, 30), 50, earned), from: L, missed, prevStreak: streakEnding(L), started: prev ? prev.started : false, tries: prev ? prev.tries || 0 : 0, backup: prev ? prev.backup : undefined };
+    }
+    save(true);
+  }
+  function completeRepair() {
+    const r = S.repair, holes = holesSince(r.from), saved = holes.length > 0 && holes.length <= 2;
+    if (saved) holes.forEach((k) => { S.days[k] = { a: 0, m: 0, r: 1 }; });
+    delete S.repair; save(true);
+    return { xp: r.xp, saved, missed: holes.length };
+  }
+  checkStreak();
+
   /* ---------- en-tête ---------- */
   const NAV = [["accueil", "Accueil", I.home], ["parcours", "Parcours", I.path], ["journal", "Journal", I.book], ["git", "Git", I.git], ["musique", "Musique", I.music]];
   $("#nav").append(...NAV.map(([id, label, icon]) => h("a", { href: "#" + id, "data-v": id, html: icon + "<span>" + label + "</span>" })));
+  $(".top-stats").append(h("a", { class: "icon-btn gear", href: "#parametres", "data-v": "parametres", title: "Paramètres", "aria-label": "Paramètres", html: I.gear }));
   let lastXp = null, justUnlocked = null;
-  const REDUCED = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   /* Animations d'entrée : décalage en cascade, barres qui se remplissent, compteurs qui défilent. */
   function animateView(root) {
     [...root.children].forEach((el, i) => el.style.setProperty("--i", i));
@@ -161,8 +266,8 @@
     });
   }
   function renderTop(view) {
-    document.querySelectorAll("#nav a").forEach((a) => a.removeAttribute("aria-current"));
-    const cur = document.querySelector(`#nav a[data-v="${view}"]`); if (cur) cur.setAttribute("aria-current", "page");
+    document.querySelectorAll("#nav a, .gear").forEach((a) => a.removeAttribute("aria-current"));
+    const cur = document.querySelector(`#nav a[data-v="${view}"], .gear[data-v="${view}"]`); if (cur) cur.setAttribute("aria-current", "page");
     $("#chipStreak").innerHTML = I.flame + streak();
     const x = xp(), chip = $("#chipXp");
     chip.innerHTML = I.star + x + '<span class="lbl"> XP</span>';
@@ -182,10 +287,11 @@
   function route() {
     if (cleanup) { cleanup(); cleanup = null; }
     const hash = location.hash.slice(1) || "accueil";
+    if (hash === "accueil") checkStreak();
     let view = hash, node;
     if (hash.startsWith("section-")) { const s = SECTIONS.find((x) => x.id === hash.slice(8)); node = s ? viewSection(s) : null; view = "parcours"; }
     else if (hash.startsWith("defi-")) { const c = BY_ID[hash.slice(5)]; node = c ? viewChallenge(c) : null; view = "parcours"; }
-    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, musique: viewMusic, apropos: viewAbout, mentions: viewLegal }[hash] || (() => null))();
+    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, musique: viewMusic, apropos: viewAbout, mentions: viewLegal, parametres: viewSettings }[hash] || (() => null))();
     if (!node) { location.replace("#accueil"); return; }
     app.replaceChildren(node);
     animateView(node);
@@ -222,7 +328,9 @@
       ["Faut-il installer quelque chose ?", "Non pour commencer : Python s'exécute directement dans ton navigateur (environ 10 Mo téléchargés au premier défi). Pour les projets, le livre explique comment installer Python et VS Code sur ton ordinateur."],
       ["Comment mes réponses sont-elles corrigées ?", "Chaque défi a des tests automatiques. Quand tu cliques sur « Vérifier », ton code est exécuté et comparé aux résultats attendus. En cas d'erreur, le site t'explique le problème en français."],
       ["Je suis bloqué sur un défi, que faire ?", "Ouvre les indices, un par un. Après trois essais, une solution possible devient consultable. Note ton blocage dans le journal : relire ses difficultés résolues est très motivant."],
-      ["Où sont enregistrés mes progrès ?", "Uniquement dans ton navigateur, sur ton appareil. Pour changer d'appareil, utilise « Exporter ma progression » sur l'accueil, puis « Importer » sur l'autre appareil."],
+      ["Où sont enregistrés mes progrès ?", "Uniquement dans ton navigateur, sur ton appareil. Pour changer d'appareil, utilise « Exporter ma progression » dans les Paramètres (roue dentée en haut), puis « Importer » sur l'autre appareil."],
+      ["Que se passe-t-il si je rate un jour ?", "Ta série de jours d'affilée s'arrête et tu perds quelques XP (10 par jour manqué, 30 au plus), jamais tes défis réussis. Une mission de rattrapage apparaît sur l'accueil : réussis à nouveau, de mémoire, un défi déjà fait pour récupérer tes XP. Si tu as manqué 2 jours ou moins, la mission sauve aussi ta série."],
+      ["Peut-on installer Pythonnn comme une application ?", "Oui. Dans les Paramètres, section « Application », un bouton l'installe sur ton ordinateur ou ton téléphone (Android, ou iPhone via Partager puis « Sur l'écran d'accueil »). Il s'ouvre alors en plein écran, comme une vraie application."],
       ["Combien de temps faut-il ?", "À raison de quelques heures par semaine, compte quelques mois pour tout le parcours. Mieux vaut un peu chaque jour qu'une longue séance par semaine."],
       ["Ça marche sur téléphone ?", "Oui, tout le site fonctionne sur téléphone. Pour écrire beaucoup de code, un ordinateur reste plus confortable."],
     ];
@@ -256,7 +364,7 @@
       bloc("Tes données", [
         "Pythonnn ne possède <b>aucun serveur ni base de données</b> : rien de ce que tu écris n'est envoyé à l'éditeur du site.",
         "Ta progression, ton code, ton journal et tes réglages sont enregistrés dans le <b>stockage local de ton navigateur</b> (localStorage). Les morceaux de musique que tu ajoutes restent dans ton navigateur (IndexedDB) et ne sont jamais envoyés en ligne.",
-        "Tu peux tout effacer à tout moment avec « Tout recommencer » sur l'accueil, ou en supprimant les données du site dans les réglages de ton navigateur.",
+        "Tu peux tout effacer à tout moment avec « Tout recommencer » dans les Paramètres, ou en supprimant les données du site dans les réglages de ton navigateur.",
       ]),
       bloc("Services tiers", [
         "Pour fonctionner, le site charge des fichiers depuis des services publics : les polices de caractères (Google Fonts), l'éditeur de code (cdnjs, Cloudflare) et le moteur Python (jsDelivr). Comme pour tout site web, ces services reçoivent l'adresse IP de ton appareil au moment du téléchargement.",
@@ -264,7 +372,7 @@
       ]),
       bloc("Cookies", ["Pythonnn n'utilise aucun cookie publicitaire ni outil de mesure d'audience. Aucun bandeau de consentement n'est donc nécessaire."]),
       bloc("Propriété intellectuelle", ["Les textes, exercices et le livre « Maîtriser Python » sont mis à disposition pour un usage personnel et éducatif. Le code que tu écris t'appartient."]),
-      h("p", { class: "muted", style: "font-size:13px", text: "Dernière mise à jour : novembre 2026." }));
+      h("p", { class: "muted", style: "font-size:0.8667rem", text: "Dernière mise à jour : novembre 2026." }));
   }
 
   /* ---------- accueil ---------- */
@@ -280,19 +388,20 @@
           h("div", { class: "level-badge", text: String(lv.n) }),
           h("div", { class: "level-info" },
             h("b", { text: "Niveau " + lv.n + " · " + lv.title }),
-            h("div", { class: "muted", style: "font-size:13px", text: lv.into + " / " + LEVEL_XP + " XP avant le niveau suivant" }),
+            h("div", { class: "muted", style: "font-size:0.8667rem", text: lv.into + " / " + LEVEL_XP + " XP avant le niveau suivant" }),
             h("div", { class: "bar" }, h("i", { style: "width:" + (lv.into / LEVEL_XP * 100) + "%" })))),
         h("div", { class: "stats" },
           stat(streak(), "jours d'affilée"), stat(x, "XP sur " + TOTAL_XP), stat(doneCount + "/" + ALL.length, "défis réussis"), stat(SECTIONS.filter(sectionDone).length + "/" + SECTIONS.length, "sections terminées"))),
       h("div", { class: "panel continue" },
         h("div", { class: "eyebrow", text: nx ? "Ta prochaine étape" : "Parcours terminé" }),
         nx ? [
-          h("div", { class: "row" }, h("span", { class: "pill " + nx.type, text: TYPE_LABEL[nx.type] }), h("span", { class: "muted", style: "font-size:13px", text: "Section " + nx.section.n + " · " + nx.section.title + " · " + bookLabel(nx.section) })),
+          h("div", { class: "row" }, h("span", { class: "pill " + nx.type, text: TYPE_LABEL[nx.type] }), h("span", { class: "muted", style: "font-size:0.8667rem", text: "Section " + nx.section.n + " · " + nx.section.title + " · " + bookLabel(nx.section) })),
           h("h2", { text: nx.title }),
           h("p", { class: "muted", text: nx.section.goal }),
           h("a", { class: "btn go", href: "#defi-" + nx.id, html: I.play + "Continuer" }),
         ] : [h("h2", { text: "Bravo, tu as terminé les " + NB_SECTIONS + " sections !" }), h("p", { class: "muted", text: "Ton portfolio est en ligne : partage-le ! Relis ton journal pour mesurer le chemin parcouru." })]));
     v.append(hero);
+    const sc = streakCard(); if (sc) v.append(sc);
     v.append(h("div", { class: "panel book-panel" },
       h("div", { class: "book-cover", "aria-hidden": "true", html: '<span>Maîtriser</span><b>Python</b><i></i>' }),
       h("div", { class: "book-info" },
@@ -312,9 +421,9 @@
     const heatWrap = h("div", { class: "heat-wrap" }, heat);
     v.append(h("div", { class: "panel" },
       h("div", { class: "row" }, h("div", null, h("div", { class: "eyebrow", text: "Régularité" }), h("h2", { style: "margin-top:4px", text: "Mes jours de pratique" })), h("div", { class: "spacer" }), h("a", { class: "btn small", href: "#musique", text: "Lancer une séance de concentration" })),
-      h("p", { class: "muted", style: "margin:8px 0 14px;font-size:14px", text: "Chaque défi réussi, case cochée ou séance de concentration colore la journée. Vise un peu chaque jour plutôt que beaucoup une fois par semaine." }),
+      h("p", { class: "muted", style: "margin:8px 0 14px;font-size:0.9333rem", text: "Chaque défi réussi, case cochée ou séance de concentration colore la journée. Vise un peu chaque jour plutôt que beaucoup une fois par semaine." }),
       heatWrap,
-      h("div", { class: "legend", html: 'Moins <i style="background:var(--surface-3)"></i><i style="background:#234268"></i><i style="background:#336aa6"></i><i style="background:var(--blue)"></i><i style="background:var(--yellow)"></i> Plus' })));
+      h("div", { class: "legend", html: 'Moins <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Plus'  })));
     requestAnimationFrame(() => (heatWrap.scrollLeft = heatWrap.scrollWidth));
 
     v.append(h("div", null, h("div", { class: "eyebrow", style: "margin-bottom:10px", text: "Les 5 phases" }),
@@ -324,13 +433,195 @@
           h("div", { class: "n", text: "Phase " + p.id + " · " + pc + " %" }), h("h3", { text: p.name }), h("div", { class: "bar" }, h("i", { style: "width:" + pc + "%" })));
       }))));
 
-    v.append(settingsPanel());
     return v;
   }
   const stat = (b, s) => h("div", { class: "stat" }, h("b", { text: String(b) }), h("span", { text: s }));
 
-  function settingsPanel() {
-    const msg = h("p", { class: "muted", style: "font-size:14px;margin-top:10px", text: "Tes progrès sont enregistrés dans ce navigateur. Exporte une copie pour les garder ou les passer sur un autre appareil." });
+  /* ---------- carte « série » de l'accueil ---------- */
+  function streakCard() {
+    const r = S.repair && BY_ID[S.repair.cid] ? S.repair : null;
+    if (r) {
+      const c = BY_ID[r.cid], holes = holesSince(r.from).length, saveable = holes > 0 && holes <= 2;
+      const jours = r.missed + " jour" + (r.missed > 1 ? "s" : "");
+      return h("div", { class: "panel mission" },
+        h("div", { class: "mission-ic", html: I.flame }),
+        h("div", { class: "mission-txt" },
+          h("div", { class: "eyebrow", text: "Mission de rattrapage" }),
+          h("h2", { text: "Récupère tes " + r.xp + " XP" }),
+          h("p", { class: "muted", text: "Tu n'as pas pratiqué pendant " + jours + " : ta série s'est arrêtée et tu as perdu " + r.xp + " XP. Réussis à nouveau « " + c.title + " » (section " + c.section.n + "), de mémoire, pour les récupérer" + (saveable ? " et sauver ta série de " + r.prevStreak + " jour" + (r.prevStreak > 1 ? "s" : "") + "." : ".") }),
+          h("div", { class: "row", style: "margin-top:4px" },
+            h("a", { class: "btn go", href: "#defi-" + c.id, html: I.play + "Relever la mission" }),
+            r.started ? null : h("button", { class: "btn small ghost", type: "button", text: "Un autre défi", onclick: () => { const n = pickRepair(r.cid); if (n) { r.cid = n; save(true); route(); } } }))));
+    }
+    const n = streak();
+    if (n > 0 && !S.days[todayKey()]) {
+      const nx = nextChallenge();
+      return h("div", { class: "panel mission warn" },
+        h("div", { class: "mission-ic", html: I.flame }),
+        h("div", { class: "mission-txt" },
+          h("div", { class: "eyebrow", text: "Ta série est en jeu" }),
+          h("h2", { text: n + " jour" + (n > 1 ? "s" : "") + " d'affilée : ne t'arrête pas !" }),
+          h("p", { class: "muted", text: "Un seul défi réussi, une case cochée ou une séance de concentration aujourd'hui suffit. Sinon, la série s'arrête à minuit et tu perds des XP." }),
+          h("div", { class: "row", style: "margin-top:4px" },
+            nx ? h("a", { class: "btn go", href: "#defi-" + nx.id, html: I.play + "Faire un défi" }) : null,
+            P.remind ? null : h("a", { class: "btn small ghost", href: "#parametres", html: I.bell + "Me le rappeler chaque jour" }))));
+    }
+    return null;
+  }
+
+  /* ---------- rappels ---------- */
+  const notifOK = () => "Notification" in window;
+  function notify(title, body) {
+    const opts = { body, icon: "img/icon-192.png", badge: "img/icon-192.png", tag: "pythonnn-rappel", lang: "fr" };
+    const fallback = () => { try { new Notification(title, opts); } catch (e) {} };
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, opts)).catch(fallback);
+    else fallback();
+  }
+  function reminderTick() {
+    if (!P.remind || !notifOK() || Notification.permission !== "granted") return;
+    const now = new Date(), [hh, mm] = String(P.remindAt || "19:00").split(":").map(Number), k = todayKey();
+    if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm || S.days[k] || S.notified === k) return;
+    S.notified = k; save(true);
+    const n = streak();
+    notify(n ? "Ta série de " + n + " jour" + (n > 1 ? "s" : "") + " t'attend" : "C'est l'heure de coder !", n ? "Un seul défi aujourd'hui suffit pour la garder." : "Un petit défi Python aujourd'hui ? Dix minutes suffisent.");
+  }
+  setInterval(reminderTick, 60000); setTimeout(reminderTick, 5000);
+  function siteUrl() { return /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.origin + location.pathname : "https://pythonnn.vercel.app/"; }
+  function downloadIcs() {
+    const [hh, mm] = String(P.remindAt || "19:00").split(":"), d = new Date(), p2 = (x) => String(x).padStart(2, "0");
+    const day = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate());
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pythonnn//Rappel quotidien//FR", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+      "UID:pythonnn-rappel-" + Date.now() + "@pythonnn", "DTSTAMP:" + stamp, "DTSTART:" + day + "T" + p2(hh) + p2(mm) + "00", "DURATION:PT20M", "RRULE:FREQ=DAILY",
+      "SUMMARY:Pythonnn : ma séance de Python", "DESCRIPTION:Un défi par jour pour garder ta série. " + siteUrl(), "URL:" + siteUrl(),
+      "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:PT0M", "DESCRIPTION:C'est l'heure de coder sur Pythonnn !", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const a = h("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "rappel-pythonnn.ics" });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast("Ouvre le fichier téléchargé pour ajouter le rappel à ton agenda.");
+  }
+
+  /* ---------- application installable ---------- */
+  let installEvt = null;
+  const isStandalone = () => mq("(display-mode: standalone)").matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; const b = document.getElementById("installBox"); if (b) paintInstall(b); });
+  window.addEventListener("appinstalled", () => { installEvt = null; Sfx.play("unlock"); toast("Pythonnn est installé : retrouve-le sur ton écran d'accueil."); const b = document.getElementById("installBox"); if (b) paintInstall(b); });
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost") && !/claude/.test(location.hostname)) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+  function paintInstall(box) {
+    let kids;
+    if (isStandalone()) kids = [h("p", { class: "ok-line", html: I.check + "Pythonnn est installé et ouvert comme une application." })];
+    else if (installEvt) kids = [
+      h("p", { class: "muted", text: "Ajoute Pythonnn à ton écran d'accueil ou à ton bureau : il s'ouvre en plein écran, sans barre d'adresse, et se lance même sans connexion une fois Python chargé." }),
+      h("div", null, h("button", { class: "btn go", type: "button", html: I.phone + "Installer l'application", onclick: async () => { const ev = installEvt; installEvt = null; ev.prompt(); try { await ev.userChoice; } catch (e) {} paintInstall(box); } }))];
+    else if (isIOS()) kids = [
+      h("p", { class: "muted", text: "Sur iPhone et iPad, l'installation se fait depuis Safari, en trois gestes :" }),
+      h("ol", { class: "steps", html: "<li>Touche le bouton <b>Partager</b> (le carré avec une flèche vers le haut).</li><li>Choisis <b>Sur l'écran d'accueil</b>.</li><li>Touche <b>Ajouter</b> : l'icône Pythonnn apparaît à côté de tes autres applis.</li>" })];
+    else kids = [
+      h("p", { class: "muted", text: "Pythonnn peut s'installer comme une application. Selon ton navigateur :" }),
+      h("ul", { class: "steps", style: "list-style:disc", html: "<li><b>Chrome, Edge (ordinateur)</b> : l'icône d'installation à droite de la barre d'adresse, ou menu ⋮ puis « Installer Pythonnn ».</li><li><b>Android</b> : menu ⋮ puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li><li><b>iPhone</b> : dans Safari, Partager puis « Sur l'écran d'accueil ».</li>" })];
+    box.replaceChildren(...kids);
+  }
+
+  /* ---------- paramètres ---------- */
+  function seg(label, options, value, onpick) {
+    const g = h("div", { class: "seg", role: "radiogroup", "aria-label": label });
+    options.forEach(([v, t]) => g.append(h("button", { type: "button", role: "radio", "aria-checked": String(v === value), text: t, onclick: () => {
+      g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.textContent === t)));
+      onpick(v); Sfx.play("tap");
+    } })));
+    return g;
+  }
+  function toggle(label, on, onchange) {
+    const b = h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(!!on), "aria-label": label });
+    b.addEventListener("click", () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", String(v)); onchange(v); });
+    return b;
+  }
+  const setRow = (title, desc, ...ctl) => h("div", { class: "set-row" },
+    h("div", { class: "set-txt" }, h("b", { text: title }), desc ? h("span", { class: "muted", text: desc }) : null),
+    h("div", { class: "set-ctl" }, ...ctl));
+  const setPanel = (icon, title, ...rows) => h("div", { class: "panel set-panel" }, h("h2", { html: '<span class="set-ic">' + icon + "</span>" + esc(title) }), ...rows);
+  const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const CODE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>';
+  const USER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+
+  function viewSettings() {
+    const v = h("section", { class: "view settings" },
+      h("div", null, h("div", { class: "eyebrow", text: "Réglages de cet appareil" }), h("h1", { style: "margin-top:6px", text: "Paramètres" }),
+        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "Adapte Pythonnn à ta façon de travailler. Les réglages sont enregistrés dans ce navigateur et s'appliquent tout de suite." })));
+
+    // Profil
+    v.append(setPanel(USER, "Profil",
+      setRow("Prénom", "Affiché sur l'accueil.", h("input", { type: "text", id: "nameInput", value: S.name, maxlength: "30", autocomplete: "given-name", "aria-label": "Prénom", onchange: (e) => { S.name = e.target.value.trim(); save(); toast("Prénom enregistré."); } }))));
+
+    // Apparence
+    v.append(setPanel(SUN, "Apparence",
+      setRow("Thème", "Le mode automatique suit le réglage de ton appareil.", seg("Thème", [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"]], P.theme, (x) => { P.theme = x; savePrefs(); })),
+      setRow("Taille du texte", "Agrandis le texte pour lire plus confortablement.", seg("Taille du texte", [["small", "Petite"], ["normal", "Normale"], ["large", "Grande"], ["xlarge", "Très grande"]], P.text, (x) => { P.text = x; savePrefs(); })),
+      setRow("Animations", "« Réduites » coupe les mouvements et les confettis.", seg("Animations", [["auto", "Automatiques"], ["reduce", "Réduites"]], P.motion, (x) => { P.motion = x; savePrefs(); })),
+      setRow("Image de fond", "La constellation de code derrière les pages.", toggle("Image de fond", P.bg, (x) => { P.bg = x; savePrefs(); }))));
+
+    // Éditeur
+    const sample = h("pre", { class: "code ed-sample", html: highlight('def saluer(prenom):\n    return f"Bonjour {prenom} !"  # une longue ligne pour voir le retour à la ligne automatique') });
+    const paintSample = () => { sample.style.fontSize = P.edSize + "px"; sample.style.whiteSpace = P.edWrap ? "pre-wrap" : "pre"; };
+    paintSample();
+    v.append(setPanel(CODE, "Éditeur de code",
+      setRow("Taille du code", null, h("select", { "aria-label": "Taille du code", onchange: (e) => { P.edSize = +e.target.value; savePrefs(); paintSample(); } },
+        [12, 13, 14, 15, 16, 18, 20].map((n) => h("option", { value: n, text: n + " px" + (n === 14 ? " (par défaut)" : ""), selected: n === P.edSize })))),
+      setRow("Retour à la ligne automatique", "Pratique sur téléphone : plus besoin de défiler sur le côté.", toggle("Retour à la ligne automatique", P.edWrap, (x) => { P.edWrap = x; savePrefs(); paintSample(); })),
+      sample));
+
+    // Sons
+    const vol = h("input", { type: "range", min: "0", max: "1", step: "0.05", value: P.vol, "aria-label": "Volume des sons", class: "vol" });
+    vol.addEventListener("input", () => { P.vol = +vol.value; savePrefs(); });
+    vol.addEventListener("change", () => Sfx.play("success"));
+    v.append(setPanel(I.vol, "Sons",
+      setRow("Effets sonores", "Un son quand tu réussis, quand ton code a une erreur, quand une section se débloque ou que tu passes un niveau.", toggle("Effets sonores", P.sound, (x) => { P.sound = x; savePrefs(); if (x) Sfx.play("success"); })),
+      setRow("Volume des effets", null, vol),
+      setRow("Écouter", null, h("div", { class: "row" },
+        [["success", "Réussite"], ["error", "Erreur"], ["unlock", "Section débloquée"], ["level", "Niveau"]].map(([k, t]) => h("button", { class: "btn small", type: "button", text: t, onclick: () => Sfx.play(k, true) }))))));
+
+    // Musique
+    v.append(setPanel(I.music, "Musique de travail",
+      setRow("Lecteur en bas de l'écran", "Réduit, il devient une petite bulle que tu touches pour le rouvrir. La musique continue.", seg("Lecteur", [[false, "Affiché"], [true, "Réduit"]], !!P.playerMin, (x) => { P.playerMin = x; savePrefs(); paintPlayer(); })),
+      setRow("Ma playlist", "Ajoute ou retire tes morceaux.", h("a", { class: "btn small", href: "#musique", text: "Ouvrir ma musique" }))));
+
+    // Git
+    v.append(setPanel(I.git, "Git et GitHub",
+      setRow("Ma méthode pour publier", "Choisis ce qui te convient, tu pourras changer à tout moment. Les sections afficheront les étapes de cette méthode.",
+        h("select", { "aria-label": "Méthode Git", onchange: (e) => { P.git = e.target.value; savePrefs(); } }, GIT_LEVELS.map((g) => h("option", { value: g.id, text: g.short, selected: g.id === P.git })))),
+      setRow("Le guide complet", null, h("a", { class: "btn small", href: "#git", text: "Ouvrir le guide Git" }))));
+
+    // Rappels
+    const permTxt = h("p", { class: "muted small-note" });
+    const paintPerm = () => {
+      permTxt.textContent = !notifOK() ? "Ce navigateur ne gère pas les notifications : utilise le rappel dans ton agenda, juste en dessous."
+        : Notification.permission === "granted" ? (P.remind ? "Notifications autorisées. Tu seras prévenu à " + P.remindAt + " si tu n'as pas encore pratiqué, tant que Pythonnn est ouvert ou installé." : "Notifications autorisées.")
+        : Notification.permission === "denied" ? "Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur, ou utilise le rappel dans ton agenda."
+        : "Ton navigateur te demandera l'autorisation d'afficher des notifications.";
+    };
+    paintPerm();
+    v.append(setPanel(I.bell, "Rappels et série",
+      setRow("Rappel quotidien", "Si tu n'as pas encore pratiqué à l'heure choisie, Pythonnn t'envoie une notification pour ne pas perdre ta série.", toggle("Rappel quotidien", P.remind, async (x) => {
+        P.remind = x; savePrefs();
+        if (x && notifOK() && Notification.permission === "default") { try { await Notification.requestPermission(); } catch (e) {} }
+        paintPerm(); if (x) reminderTick();
+      })),
+      setRow("Heure du rappel", null, h("input", { type: "time", value: P.remindAt, "aria-label": "Heure du rappel", onchange: (e) => { P.remindAt = e.target.value || "19:00"; savePrefs(); paintPerm(); } })),
+      setRow("Rappel dans mon agenda", "Le plus fiable : un événement quotidien dans l'agenda de ton téléphone ou de ton ordinateur, qui sonne même quand le site est fermé.", h("button", { class: "btn small", type: "button", html: I.cal + "Ajouter à mon agenda", onclick: downloadIcs })),
+      permTxt,
+      h("details", { class: "set-more" }, h("summary", { text: "Comment fonctionnent les rappels ?" }),
+        h("p", { class: "muted", text: "Pythonnn n'a pas de serveur et ne connaît ni ton adresse e-mail ni ton téléphone : c'est ce qui protège ta vie privée. Les notifications sont donc envoyées par ton navigateur lui-même, quand Pythonnn est ouvert, même dans un autre onglet, ou installé comme application. Sur iPhone, elles demandent d'installer l'application. Pour un rappel garanti chaque jour, même téléphone verrouillé, ajoute l'événement à ton agenda." }),
+        h("p", { class: "muted", text: "La règle de la série : chaque jour où tu réussis un défi, coches une case ou termines une séance de concentration compte. Si tu rates un jour, la série s'arrête et tu perds 10 XP par jour manqué (30 au plus). Une mission de rattrapage te permet de les récupérer, et de sauver ta série si tu as manqué 2 jours ou moins." }))));
+
+    // Application
+    const installBox = h("div", { id: "installBox", class: "install-box" });
+    paintInstall(installBox);
+    v.append(setPanel(I.phone, "Application", installBox));
+
+    // Données
+    const msg = h("p", { class: "muted small-note", text: "Tes progrès sont enregistrés dans ce navigateur. Exporte une copie pour les garder ou les passer sur un autre appareil." });
     const file = h("input", { type: "file", accept: "application/json,.json", hidden: true, id: "importFile" });
     file.addEventListener("change", async () => {
       const f = file.files[0]; if (!f) return;
@@ -338,21 +629,23 @@
       catch (e) { msg.textContent = "Ce fichier n'est pas une sauvegarde Pythonnn valide."; }
       file.value = "";
     });
-    const resetBtn = h("button", { class: "btn small danger", type: "button", text: "Tout recommencer" });
-    resetBtn.addEventListener("click", () => {
-      if (resetBtn.dataset.armed) { const name = S.name; S = EMPTY(); S.name = name; save(true); route(); toast("Progression remise à zéro."); return; }
-      resetBtn.dataset.armed = "1"; resetBtn.textContent = "Confirmer : tout effacer ?";
-      setTimeout(() => { if (resetBtn.isConnected) { delete resetBtn.dataset.armed; resetBtn.textContent = "Tout recommencer"; } }, 4000);
-    });
-    return h("div", { class: "panel" },
-      h("div", { class: "eyebrow", text: "Mon profil" }),
-      h("div", { class: "row", style: "margin-top:10px" },
-        h("label", { for: "nameInput", class: "muted", text: "Prénom" }),
-        h("input", { type: "text", id: "nameInput", value: S.name, maxlength: "30", style: "max-width:220px", onchange: (e) => { S.name = e.target.value.trim(); save(); route(); } }),
-        h("div", { class: "spacer" }),
+    const armed = (label, confirmLabel, act) => {
+      const b = h("button", { class: "btn small danger", type: "button", text: label });
+      b.addEventListener("click", () => {
+        if (b.dataset.armed) { act(); return; }
+        b.dataset.armed = "1"; b.textContent = confirmLabel;
+        setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = label; } }, 4000);
+      });
+      return b;
+    };
+    v.append(setPanel(I.shield, "Mes données",
+      setRow("Sauvegarde", "Un fichier .json avec tout ton parcours, ton code et ton journal.", h("div", { class: "row" },
         h("button", { class: "btn small", type: "button", text: "Exporter ma progression", onclick: exportData }),
-        h("label", { class: "btn small", for: "importFile", text: "Importer" }), file, resetBtn),
-      msg);
+        h("label", { class: "btn small", for: "importFile", text: "Importer" }), file)),
+      setRow("Réglages", "Remet l'apparence, les sons et les rappels comme au premier jour.", armed("Réinitialiser les réglages", "Confirmer ?", () => { P = Object.assign({}, PDEF); savePrefs(); paintPlayer(); route(); toast("Réglages réinitialisés."); })),
+      setRow("Tout recommencer", "Efface les défis réussis, le code, le journal et la série. Irréversible.", armed("Tout recommencer", "Confirmer : tout effacer ?", () => { const name = S.name; S = EMPTY(); S.name = name; save(true); route(); toast("Progression remise à zéro."); })),
+      msg));
+    return v;
   }
   function exportData() {
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
@@ -400,7 +693,7 @@
     v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›", h("span", { text: "Phase " + phase.id + " · " + phase.name })));
     v.append(h("div", { class: "sec-head" },
       h("div", { style: "flex:1;min-width:240px" }, h("div", { class: "row", style: "gap:8px" }, h("span", { class: "eyebrow", text: "Section " + s.n }), h("a", { class: "book-chip", href: LIVRE_PDF, target: "_blank", rel: "noopener", title: "Ouvrir le livre (PDF)", html: I.book + esc(bookLabel(s)) })), h("h1", { style: "margin-top:4px", text: s.title }), h("p", { class: "muted", style: "margin-top:6px", text: s.goal })),
-      h("div", null, h("div", { class: "muted", style: "font-size:13px;margin-bottom:6px", text: cnt + " / " + tot + " défis réussis" }), h("div", { class: "bar" }, h("i", { style: "width:" + (cnt / tot * 100) + "%" })))));
+      h("div", null, h("div", { class: "muted", style: "font-size:0.8667rem;margin-bottom:6px", text: cnt + " / " + tot + " défis réussis" }), h("div", { class: "bar" }, h("i", { style: "width:" + (cnt / tot * 100) + "%" })))));
 
     const lesson = h("div", { class: "panel lesson" },
       h("div", { class: "eyebrow", text: "L'essentiel à savoir" }),
@@ -427,9 +720,8 @@
       h("div", { class: "panel" },
         h("div", { class: "eyebrow", text: "À faire dans VS Code" }),
         h("p", { style: "margin-top:8px;color:var(--fg-2)", text: s.vscode.todo }),
-        h("div", { class: "eyebrow", style: "margin:16px 0 8px", text: "Publier sur GitHub" }),
-        h("pre", { class: "code", text: s.vscode.git }),
-        h("ul", { class: "checks" }, chk("-todo", "J'ai fait le projet dans VS Code"), chk("-git", "Je l'ai publié sur GitHub"))),
+        ...gitBlock(s),
+        h("ul", { class: "checks" }, chk("-todo", "J'ai fait le projet dans VS Code"), P.git === "off" ? null : chk("-git", "Je l'ai publié sur GitHub (facultatif)"))),
       h("div", { class: "panel", style: "display:flex;flex-direction:column;gap:12px" },
         h("div", { class: "eyebrow", text: "Mes notes" }),
         h("textarea", { id: "notes-" + s.id, placeholder: "Ce que j'ai retenu, mes propres exemples…", oninput: (e) => { S.notes[s.id] = e.target.value; save(); } }),
@@ -453,6 +745,8 @@
     if (!challengeUnlocked(c)) { toast("Ce défi est encore verrouillé."); return sectionUnlocked(c.section) ? viewSection(c.section) : viewPath(); }
     PyRunner.warmup();
     const s = c.section, isIO = c.test.kind === "io";
+    const repairing = !!(S.repair && S.repair.cid === c.id);
+    if (repairing && !S.repair.started) { S.repair.started = true; S.repair.backup = S.code[c.id]; S.repair.tries = 0; S.code[c.id] = c.starter; save(true); }
     const v = h("section", { class: "view" });
     v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›", h("a", { href: "#section-" + s.id, text: "Section " + s.n + " · " + s.title }), "›", h("span", { text: c.title })));
 
@@ -466,21 +760,24 @@
       hintBtn.hidden = n >= c.hints.length;
       hintBtn.lastChild.textContent = n ? "Indice suivant" : "Un indice ?";
       solBox.replaceChildren();
-      if (isDone(c.id) || tries() >= 3) {
+      if (repairing ? (S.repair && S.repair.tries >= 3) : (isDone(c.id) || tries() >= 3)) {
         const pre = h("pre", { class: "code", html: highlight(c.solution), hidden: true });
-        const b = h("button", { class: "btn small ghost", type: "button", text: isDone(c.id) ? "Voir une solution possible" : "Bloqué ? Voir une solution" });
+        const b = h("button", { class: "btn small ghost", type: "button", text: isDone(c.id) && !repairing ? "Voir une solution possible" : "Bloqué ? Voir une solution" });
         b.addEventListener("click", () => { pre.hidden = !pre.hidden; b.textContent = pre.hidden ? "Voir une solution" : "Cacher la solution"; });
         solBox.append(h("div", { style: "display:flex;flex-direction:column;gap:8px" }, b, pre,
-          isDone(c.id) ? null : h("p", { class: "muted", style: "font-size:13px", text: "Lis-la, comprends-la, puis essaie de la réécrire toi-même sans regarder : c'est comme ça qu'on apprend." })));
+          isDone(c.id) && !repairing ? null : h("p", { class: "muted", style: "font-size:0.8667rem", text: "Lis-la, comprends-la, puis essaie de la réécrire toi-même sans regarder : c'est comme ça qu'on apprend." })));
       }
     }
-    hintBtn.addEventListener("click", () => { S.hints[c.id] = (S.hints[c.id] || 0) + 1; save(); renderHints(); });
+    hintBtn.addEventListener("click", () => { S.hints[c.id] = (S.hints[c.id] || 0) + 1; save(); renderHints(); Sfx.play("hint"); });
 
     const results = h("div", { "aria-live": "polite" });
     const side = h("div", { class: "chal-side" },
+      repairing ? h("div", { class: "panel mission compact" }, h("div", { class: "mission-ic", html: I.flame }), h("div", { class: "mission-txt" },
+        h("b", { text: "Mission de rattrapage" }),
+        h("p", { class: "muted", text: "Réécris ce défi de mémoire, sans regarder ton ancienne solution. Réussis-le pour récupérer tes " + S.repair.xp + " XP" + (holesSince(S.repair.from).length && holesSince(S.repair.from).length <= 2 ? " et sauver ta série." : ".") }))) : null,
       h("div", { class: "panel" },
-        h("div", { class: "row" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), h("span", { class: "muted", style: "font-size:13px", text: "+" + XP[c.type] + " XP" }), h("div", { class: "spacer" }), isDone(c.id) ? h("span", { class: "pill win", text: "Réussi" }) : null),
-        h("h1", { style: "margin:10px 0 12px;font-size:24px", text: c.title }),
+        h("div", { class: "row" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), h("span", { class: "muted", style: "font-size:0.8667rem", text: "+" + XP[c.type] + " XP" }), h("div", { class: "spacer" }), isDone(c.id) ? h("span", { class: "pill win", text: "Réussi" }) : null),
+        h("h1", { style: "margin:10px 0 12px;font-size:1.6rem", text: c.title }),
         h("div", { class: "prompt md", html: md(c.prompt) }),
         h("div", { class: "row", style: "margin-top:16px" }, hintBtn),
         h("div", { style: "margin-top:10px;display:flex;flex-direction:column;gap:10px" }, hintsBox, solBox)),
@@ -516,7 +813,7 @@
       if (window.CodeMirror) {
         editor = CodeMirror(host, {
           value: initial, mode: "python", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false,
-          matchBrackets: true, autoCloseBrackets: true, styleActiveLine: true, lineWrapping: false, viewportMargin: Infinity,
+          matchBrackets: true, autoCloseBrackets: true, styleActiveLine: true, lineWrapping: !!P.edWrap, viewportMargin: Infinity,
           inputStyle: "contenteditable", spellcheck: false, autocorrect: false, autocapitalize: false,
           extraKeys: {
             Tab: (cm) => (cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end")),
@@ -549,7 +846,7 @@
       return h("div", { class: "verdict err shake" },
         h("div", { class: "head", html: I.x + esc(title || "Erreur") }),
         h("div", { class: "raw", text: e.type + (e.line ? " à la ligne " + e.line : "") + (e.message ? " : " + e.message : "") }),
-        e.explain ? h("p", { style: "color:var(--fg-2);font-size:14px", text: e.explain }) : null);
+        e.explain ? h("p", { style: "color:var(--fg-2);font-size:0.9333rem", text: e.explain }) : null);
     }
 
     async function run() {
@@ -557,7 +854,7 @@
       const r = await PyRunner.run(getCode(), isIO ? inputsTa.value.split("\n").filter((l, i, arr) => l !== "" || i < arr.length - 1) : []);
       runBtn.disabled = checkBtn.disabled = false; runBtn.lastChild.textContent = "Exécuter";
       showOutput(r.stdout, r.error ? r.error.type + (r.error.line ? " (ligne " + r.error.line + ")" : "") + " : " + r.error.message : "");
-      if (r.error) { markErr(r.error.line); results.replaceChildren(errorBox(r.error)); }
+      if (r.error) { markErr(r.error.line); results.replaceChildren(errorBox(r.error)); Sfx.play("error"); }
       else results.replaceChildren();
     }
     async function check() {
@@ -567,15 +864,15 @@
       runBtn.disabled = checkBtn.disabled = false; checkBtn.lastChild.textContent = "Vérifier";
       showOutput(r.stdout, r.error && r.stage !== "forbid" ? r.error.type + (r.error.line ? " (ligne " + r.error.line + ")" : "") + " : " + r.error.message : "");
       if (r.ok) return success(r);
-      if (r.stage !== "internal") { S.tries[c.id] = tries() + 1; save(); renderHints(); }
+      if (r.stage !== "internal") { S.tries[c.id] = tries() + 1; if (repairing && S.repair) S.repair.tries = (S.repair.tries || 0) + 1; save(); renderHints(); Sfx.play("error"); }
       const box = r.error ? errorBox(r.error, r.stage === "forbid" ? "Règle du défi non respectée" : r.stage === "timeout" ? "Temps dépassé" : "Erreur") : null;
       if (r.error) markErr(r.error.line);
       const passed = (r.tests || []).filter((t) => t.ok).length, total = (r.tests || []).length;
       const testsBox = total ? h("div", { class: "verdict err" + (box ? "" : " shake") },
         box ? null : h("div", { class: "head", html: I.x + "Pas encore : " + passed + " / " + total + " tests réussis" }),
-        box ? h("div", { class: "muted", style: "font-size:13px", text: passed + " / " + total + " tests réussis" }) : null,
+        box ? h("div", { class: "muted", style: "font-size:0.8667rem", text: passed + " / " + total + " tests réussis" }) : null,
         h("div", { class: "tests" }, r.tests.map(testRow)),
-        h("p", { class: "muted", style: "font-size:13px", text: tries() >= 3 ? "Tu peux consulter les indices ou la solution juste au-dessus." : "Corrige ton code et vérifie à nouveau. Erreur après erreur, tu y arrives." })) : null;
+        h("p", { class: "muted", style: "font-size:0.8667rem", text: tries() >= 3 ? "Tu peux consulter les indices ou la solution juste au-dessus." : "Corrige ton code et vérifie à nouveau. Erreur après erreur, tu y arrives." })) : null;
       results.replaceChildren(...[box, testsBox].filter(Boolean));
       results.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -587,22 +884,39 @@
           t.ok ? null : h("div", { class: "det", text: t.error ? "Erreur " + t.error.type + " : " + t.error.message + (t.error.explain ? "\n" + t.error.explain : "") : (t.detail ? t.detail + "\n" : "") + "Attendu : " + t.expected + "\nObtenu  : " + ((t.got || "").replace(/^\n+/, "") || "(rien)") })));
     }
     function success(r) {
-      const first = !isDone(c.id);
+      const first = !isDone(c.id), lvBefore = level().n;
       if (first) { S.done[c.id] = { at: new Date().toISOString(), tries: tries() + 1 }; bumpDay("a"); save(true); }
       clearErrLine();
       results.replaceChildren(h("div", { class: "verdict ok" },
         h("div", { class: "head", html: I.check + "Tous les tests sont réussis" }),
         h("div", { class: "tests" }, (r.tests || []).map(testRow))));
+      if (S.repair && S.repair.cid === c.id && S.repair.started) {
+        bumpDay("a"); const res = completeRepair();
+        renderTop("parcours"); renderHints(); Sfx.play("unlock"); confetti(2);
+        modal((close) => [
+          h("div", { class: "eyebrow", text: "Mission de rattrapage réussie" }),
+          h("div", { class: "big", text: "+" + res.xp + " XP" }),
+          h("h2", { text: res.saved ? "Ta série est sauvée !" : "XP récupérés !" }),
+          h("p", { class: "muted", text: res.saved ? "Les jours manqués sont comblés : tu en es à " + streak() + " jours d'affilée. Continue demain !" : "Ta nouvelle série commence aujourd'hui. Reviens demain pour la faire grandir." }),
+          h("div", { class: "actions" },
+            h("a", { class: "btn ghost", href: "#accueil", onclick: close, text: "Accueil" }),
+            nextChallenge() ? h("a", { class: "btn go", href: "#defi-" + nextChallenge().id, onclick: close, text: "Reprendre le parcours" }) : null),
+        ]);
+        return;
+      }
       renderTop("parcours"); renderHints();
       const idx = ALL.indexOf(c), nxt = ALL[idx + 1];
       const unlockedSection = nxt && nxt.section !== s && first;
       if (unlockedSection) justUnlocked = nxt.section.id;
-      confetti(unlockedSection ? 2 : 1);
+      const levelUp = first && level().n > lvBefore;
+      Sfx.play(unlockedSection ? "unlock" : levelUp ? "level" : "success");
+      confetti(unlockedSection || levelUp ? 2 : 1);
       modal((close) => [
         h("div", { class: "eyebrow", text: TYPE_LABEL[c.type] + " réussi" }),
         h("div", { class: "big", text: first ? "+" + XP[c.type] + " XP" : "Bien joué" }),
+        levelUp ? h("div", { class: "pill win", style: "align-self:center", text: "Niveau " + level().n + " · " + level().title }) : null,
         h("h2", { text: unlockedSection ? "Section " + nxt.section.n + " débloquée !" : first ? "Défi réussi !" : "Toujours correct !" }),
-        h("p", { class: "muted", text: unlockedSection ? "Tu as terminé « " + s.title + " ». Pense à faire le projet dans VS Code et à le publier sur GitHub." : nxt ? "Prochain défi : " + nxt.title : "Tu as terminé tout le parcours. Bravo !" }),
+        h("p", { class: "muted", text: unlockedSection ? "Tu as terminé « " + s.title + " ». Pense à faire le projet dans VS Code" + (P.git === "off" ? "." : " et, si tu veux, à le publier sur GitHub.") : nxt ? "Prochain défi : " + nxt.title : "Tu as terminé tout le parcours. Bravo !" }),
         h("div", { class: "actions" },
           h("button", { class: "btn ghost", type: "button", text: "Rester ici", onclick: close }),
           nxt ? h("a", { class: "btn go", href: unlockedSection ? "#section-" + nxt.section.id : "#defi-" + nxt.id, onclick: close, text: unlockedSection ? "Voir la section " + nxt.section.n : "Défi suivant" }) : h("a", { class: "btn go", href: "#accueil", onclick: close, text: "Tableau de bord" })),
@@ -662,7 +976,7 @@
     form.addEventListener("submit", (e) => { e.preventDefault(); const t = ta.value.trim(); if (!t) { ta.focus(); return; } addEntry(type.value, sec.value, t); ta.value = ""; renderList(); renderTop("journal"); });
     const filters = h("div", { class: "filters" }, [["all", "Tout"], ["open", "Difficultés ouvertes"], ["win", "Victoires"], ["note", "Notes"]].map(([f, l]) =>
       h("button", { class: "btn small", type: "button", "aria-pressed": String(jFilter === f), text: l, onclick: (e) => { jFilter = f; filters.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); renderList(); } })));
-    const count = h("span", { class: "muted", style: "font-size:13px" });
+    const count = h("span", { class: "muted", style: "font-size:0.8667rem" });
     const list = h("div", { class: "entries" });
     const L = { diff: "Difficulté", win: "Victoire", note: "Note" };
     function renderList() {
@@ -689,15 +1003,107 @@
     return v;
   }
 
-  /* ---------- mémo Git ---------- */
+  /* ---------- Git & GitHub : trois façons de publier, au choix ---------- */
+  const GIT_LEVELS = [
+    { id: "web", short: "Dans le navigateur (le plus simple)", title: "Dans le navigateur", tag: "Sans rien installer", desc: "Tu déposes tes fichiers sur github.com, comme une pièce jointe. Marche aussi sur téléphone." },
+    { id: "desktop", short: "Avec GitHub Desktop (sans commandes)", title: "GitHub Desktop", tag: "Une application, des boutons", desc: "Une appli gratuite enregistre et envoie tes changements en deux clics, avec l'historique de ton code." },
+    { id: "cli", short: "Avec le terminal (comme en entreprise)", title: "Le terminal", tag: "Le niveau professionnel", desc: "Les commandes git utilisées dans toutes les équipes de développeurs. Le livre les explique pas à pas." },
+    { id: "off", short: "Plus tard (masquer Git pour l'instant)", title: "Plus tard", tag: "Concentre-toi sur Python", desc: "Les étapes Git sont masquées dans les sections. Tu pourras t'y mettre quand tu veux." },
+  ];
+  // Extrait le message de commit, les dossiers à ajouter et le dépôt depuis les commandes de la section.
+  function gitInfo(s) {
+    const g = s.vscode.git || "";
+    const msg = (g.match(/git commit -m "((?:\\"|[^"])*)"/) || [])[1] || "Section " + s.n;
+    const add = (g.match(/git add ([^\n]+)/) || [])[1] || ".";
+    const what = add.split(/\s+/).filter((x) => x && x !== "." && x !== ".gitignore");
+    const repo = s.n <= 15 ? "python-apprentissage" : null;
+    return { msg, what, repo };
+  }
+  function gitBlock(s) {
+    const lvl = P.git, info = gitInfo(s);
+    const files = info.what.length ? info.what.map((x) => "<code>" + esc(x) + "</code>").join(", ") : "tes fichiers";
+    const repo = info.repo ? "ton dépôt <code>" + info.repo + "</code>" : "le dépôt du projet";
+    const change = h("a", { class: "linkbtn git-change", href: "#parametres", text: "Changer de méthode" });
+    const head = (t) => h("div", { class: "row", style: "margin:16px 0 8px;gap:8px" }, h("span", { class: "eyebrow", text: t }), h("span", { class: "pill opt", text: "Facultatif" }), h("div", { class: "spacer" }), change);
+    if (lvl === "off") return [h("p", { class: "muted small-note", style: "margin-top:14px", html: "Étapes Git masquées. Quand tu voudras montrer ton code, <a href=\"#git\">choisis une méthode</a>." })];
+    if (lvl === "cli") return [head("Publier sur GitHub · terminal"), h("pre", { class: "code", text: s.vscode.git })];
+    const steps = lvl === "web" ? [
+      "Ouvre " + repo + " sur <b>github.com</b> (la première fois : bouton <b>New</b> pour le créer).",
+      "Clique sur <b>Add file</b> puis <b>Upload files</b>, et glisse " + files + ".",
+      "Écris le message <b>« " + esc(info.msg) + " »</b> puis clique sur <b>Commit changes</b>.",
+    ] : [
+      "Ouvre <b>GitHub Desktop</b> : " + repo + " est sélectionné, tes fichiers modifiés apparaissent à gauche.",
+      "Dans <b>Summary</b>, écris <b>« " + esc(info.msg) + " »</b> puis clique sur <b>Commit to main</b>.",
+      "Clique sur <b>Push origin</b> : ton code est en ligne.",
+    ];
+    return [head("Publier sur GitHub · " + (lvl === "web" ? "navigateur" : "GitHub Desktop")), h("ol", { class: "steps compact", html: steps.map((x) => "<li>" + x + "</li>").join("") })];
+  }
+
   function viewGit() {
+    const published = SECTIONS.filter((s) => S.vs[s.id + "-git"]).length;
+    const cards = h("div", { class: "git-levels", role: "radiogroup", "aria-label": "Ma méthode pour publier" });
+    const body = h("div", { class: "git-body" });
+    function paint() {
+      cards.querySelectorAll(".git-level").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.id === P.git)));
+      body.replaceChildren(...gitGuide(P.git));
+    }
+    GIT_LEVELS.forEach((g, i) => cards.append(h("button", { class: "git-level", type: "button", role: "radio", "data-id": g.id, onclick: () => { P.git = g.id; savePrefs(); Sfx.play("tap"); paint(); } },
+      h("span", { class: "git-n", text: g.id === "off" ? "–" : String(i + 1) }), h("b", { text: g.title }), h("span", { class: "git-tag", text: g.tag }), h("span", { class: "muted", text: g.desc }))));
+    paint();
+    return h("section", { class: "view" },
+      h("div", null, h("div", { class: "eyebrow", text: "Git & GitHub · facultatif mais précieux" }), h("h1", { style: "margin-top:6px", text: "Montre ton code au monde" }),
+        h("p", { class: "muted", style: "max-width:68ch;margin-top:6px", text: "Tu peux suivre tout le parcours sans Git. Mais publier tes projets sur GitHub, c'est ce qui transforme des exercices en portfolio : recruteurs, écoles et clients regardent ton profil GitHub avant ton CV. Choisis la méthode qui te correspond aujourd'hui, tu pourras monter d'un cran plus tard." })),
+      h("div", { class: "panel git-why" },
+        h("div", { class: "git-stat" }, h("b", { text: published + " / " + NB_SECTIONS }), h("span", { class: "muted", text: "sections publiées" })),
+        h("ul", { class: "steps", style: "list-style:disc;margin:0", html: "<li><b>Git</b> garde l'historique de ton code : tu peux revenir en arrière à tout moment.</li><li><b>GitHub</b> l'héberge en ligne : un lien à partager, une vitrine de ton travail.</li><li>Les trois méthodes publient au même endroit : commence simple, le résultat est le même.</li>" })),
+      h("div", null, h("div", { class: "eyebrow", style: "margin-bottom:10px", text: "Ma méthode" }), cards),
+      body);
+  }
+  function gitGuide(lvl) {
+    const ol = (items) => h("ol", { class: "steps", html: items.map((x) => "<li>" + x + "</li>").join("") });
+    const panel = (title, ...kids) => h("div", { class: "panel" }, h("h2", { text: title }), ...kids);
+    const tips = panel("Les bons réflexes d'un GitHub pro", h("ul", { class: "steps", style: "list-style:disc", html: [
+      "Un commit = une petite étape qui fonctionne, avec un message clair : « Ajoute la sauvegarde JSON ».",
+      "Chaque projet a un <code>README.md</code> : à quoi il sert, comment le lancer, une capture, ce que tu as appris.",
+      "Ne publie jamais de mot de passe ni de clé secrète : mets-les dans un fichier <code>.env</code>, listé dans <code>.gitignore</code>.",
+      "Épingle tes 4 à 6 meilleurs projets sur ton profil (<b>Customize your pins</b>).",
+    ].map((x) => "<li>" + x + "</li>").join("") }));
+    const account = 'Crée un compte gratuit sur <a href="https://github.com" target="_blank" rel="noopener">github.com</a>, avec un pseudo sérieux : il apparaîtra sur ton CV.';
+    if (lvl === "off") return [panel("Git attendra", h("p", { class: "muted", text: "Les étapes Git sont masquées dans les sections : concentre-toi sur Python. Le jour où tu veux montrer ton travail, choisis « Dans le navigateur » : cinq minutes suffisent pour publier ton premier projet." }))];
+    if (lvl === "web") return [
+      h("div", { class: "two" },
+        panel("Une seule fois : ton dépôt", ol([account,
+          "Clique sur <b>New</b> (nouveau dépôt). Nom : <code>python-apprentissage</code>. Laisse <b>Public</b>, coche <b>Add a README file</b>, puis <b>Create repository</b>."])),
+        panel("À la fin de chaque section", ol([
+          "Ouvre ton dépôt sur github.com.",
+          "<b>Add file</b> puis <b>Upload files</b> : glisse le dossier de la section (par exemple <code>chapitre-01</code>) ou ses fichiers <code>.py</code>.",
+          "Écris un message qui dit ce que tu as fait, puis <b>Commit changes</b>. C'est en ligne !",
+          "Pour corriger un fichier plus tard : ouvre-le et clique sur le crayon ✎.",
+        ]))),
+      h("div", { class: "panel git-next" }, h("p", { html: "<b>Prochaine marche :</b> quand tu seras à l'aise, essaie <b>GitHub Desktop</b>. Tu garderas l'historique complet de ton code sur ton ordinateur, sans taper de commandes." })),
+      tips];
+    if (lvl === "desktop") return [
+      h("div", { class: "two" },
+        panel("Une seule fois : installer", ol([account,
+          'Installe <a href="https://desktop.github.com" target="_blank" rel="noopener">GitHub Desktop</a> (Windows et Mac), puis connecte-toi avec ton compte GitHub.',
+          "<b>File</b> puis <b>New repository</b> : nom <code>python-apprentissage</code>, choisis où le ranger, coche <b>Initialize with a README</b>.",
+          "Clique sur <b>Publish repository</b> : ton dépôt existe maintenant aussi sur GitHub.",
+          "<b>Repository</b> puis <b>Open in Visual Studio Code</b> pour coder dans ce dossier."])),
+        panel("À la fin de chaque section", ol([
+          "Reviens dans GitHub Desktop : la liste à gauche montre tes fichiers modifiés, et à droite les lignes changées.",
+          "En bas à gauche, dans <b>Summary</b>, écris un message clair, puis <b>Commit to main</b>.",
+          "Clique sur <b>Push origin</b> en haut : ton code est en ligne.",
+          "L'onglet <b>History</b> montre toutes tes étapes : tu peux revenir sur n'importe laquelle.",
+        ]))),
+      h("div", { class: "panel git-next" }, h("p", { html: "<b>Prochaine marche :</b> les commandes du terminal. Dans GitHub Desktop, <b>Repository</b> puis <b>Open in Command Prompt</b> (ou Terminal) te place directement dans ton projet pour t'entraîner." })),
+      tips];
     const cmds = [
-      ["git clone <adresse>", "Copie un dépôt GitHub sur ton ordinateur."],
       ["git status", "Montre les fichiers modifiés. Tape-la tout le temps."],
       ["git add <fichier>", "Prépare un fichier pour le prochain commit. « git add . » prend tout."],
       ["git commit -m \"message\"", "Enregistre une étape avec un message clair."],
       ["git push", "Envoie tes commits sur GitHub."],
       ["git pull", "Récupère les changements depuis GitHub."],
+      ["git clone <adresse>", "Copie un dépôt GitHub sur ton ordinateur."],
       ["git log --oneline", "Affiche l'historique des commits."],
       ["git diff", "Montre les lignes modifiées pas encore préparées."],
       ["git switch -c <nom>", "Crée une branche et va dessus."],
@@ -705,34 +1111,23 @@
       ["git restore <fichier>", "Annule tes modifications non enregistrées."],
       ["git tag v1.0", "Marque une version (puis git push --tags)."],
     ];
-    return h("section", { class: "view" },
-      h("div", null, h("div", { class: "eyebrow", text: "Git & GitHub" }), h("h1", { style: "margin-top:6px", text: "Mémo Git" }),
-        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "Git garde l'historique de ton code sur ton ordinateur. GitHub l'héberge en ligne pour le montrer, par exemple dans un dossier de master. Chaque section du parcours te donne les commandes exactes à taper." })),
+    return [
       h("div", { class: "two" },
-        h("div", { class: "panel" }, h("h2", { text: "Une seule fois : installer" }), h("ol", { class: "steps", html: [
-          'Installe Git depuis <a href="https://git-scm.com/downloads" target="_blank" rel="noopener">git-scm.com</a> (garde les options par défaut).',
-          'Crée un compte sur <a href="https://github.com" target="_blank" rel="noopener">github.com</a> avec un pseudo sérieux : il sera sur ton CV.',
+        panel("Une seule fois : installer", ol([
+          'Installe Git depuis <a href="https://git-scm.com/downloads" target="_blank" rel="noopener">git-scm.com</a> (garde les options par défaut).', account,
           'Dans un terminal : <code>git config --global user.name "Ton Nom"</code> puis <code>git config --global user.email "ton@email.com"</code>.',
-          "Dans VS Code, connecte ton compte GitHub (icône de compte en bas à gauche) pour ne pas retaper de mot de passe.",
-        ].map((x) => "<li>" + x + "</li>").join("") })),
-        h("div", { class: "panel" }, h("h2", { text: "À chaque nouveau projet" }), h("ol", { class: "steps", html: [
-          "Sur GitHub : bouton <b>New</b>, un nom (ex. <code>python-bases</code>), coche <b>Add a README</b> et le <b>.gitignore Python</b>.",
+          "Dans VS Code, connecte ton compte GitHub (icône de compte en bas à gauche) pour ne pas retaper de mot de passe."])),
+        panel("À chaque nouveau projet", ol([
+          "Sur GitHub : bouton <b>New</b>, un nom (ex. <code>python-apprentissage</code>), coche <b>Add a README</b> et le <b>.gitignore Python</b>.",
           "Copie l'adresse (bouton vert <b>Code</b>), puis <code>git clone &lt;adresse&gt;</code>.",
-          "Ouvre le dossier dans VS Code : <code>cd python-bases</code> puis <code>code .</code>",
+          "Ouvre le dossier dans VS Code : <code>cd python-apprentissage</code> puis <code>code .</code>",
           "Code, puis <code>git add .</code> et <code>git commit -m \"S1 : nombre mystère\"</code>.",
-          "<code>git push</code> et rafraîchis la page GitHub : ton code est en ligne.",
-        ].map((x) => "<li>" + x + "</li>").join("") }))),
-      h("div", { class: "panel" }, h("h2", { text: "À chaque séance" }),
-        h("pre", { class: "code", style: "margin-top:12px", text: "git pull                  # récupérer la dernière version\n# ... tu codes ...\ngit status                # voir ce qui a changé\ngit add .                 # tout préparer\ngit commit -m \"message\"   # enregistrer une étape\ngit push                  # envoyer sur GitHub" })),
+          "<code>git push</code> et rafraîchis la page GitHub : ton code est en ligne."]))),
+      panel("À chaque séance", h("pre", { class: "code", style: "margin-top:12px", text: "git pull                  # récupérer la dernière version\n# ... tu codes ...\ngit status                # voir ce qui a changé\ngit add .                 # tout préparer\ngit commit -m \"message\"   # enregistrer une étape\ngit push                  # envoyer sur GitHub" })),
       h("div", null, h("div", { class: "eyebrow", style: "margin-bottom:10px", text: "Les commandes à connaître" }),
         h("div", { class: "cmds" }, cmds.map(([c, d]) => h("div", { class: "panel cmd" }, h("code", { text: c }), h("p", { text: d }))))),
-      h("div", { class: "panel" }, h("h2", { text: "Bons réflexes pour un GitHub pro" }), h("ul", { class: "steps", style: "list-style:disc", html: [
-        "Un commit = une petite étape qui fonctionne. Message court : « Ajoute la sauvegarde JSON ».",
-        "Chaque projet a un <code>README.md</code> : à quoi il sert, comment le lancer, une capture, ce que tu as appris.",
-        "Ne publie jamais de mot de passe ni de clé : mets-les dans <code>.env</code>, listé dans <code>.gitignore</code>.",
-        "Pour une nouvelle fonctionnalité : une branche, puis une Pull Request sur GitHub. C'est ce qu'on fait en entreprise.",
-        "Épingle tes 4 à 6 meilleurs projets sur ton profil (Customize your pins).",
-      ].map((x) => "<li>" + x + "</li>").join("") })));
+      h("div", { class: "panel git-next" }, h("p", { html: "<b>En entreprise :</b> chaque nouvelle fonctionnalité se fait sur une branche, puis une <b>Pull Request</b> sur GitHub, relue avant d'être fusionnée. Les projets 1 à 8 te font pratiquer exactement ce circuit." })),
+      tips];
   }
 
   /* ---------- musique ---------- */
@@ -754,14 +1149,14 @@
     const drop = h("div", { class: "drop" },
       h("span", { html: I.upload }),
       h("b", { text: "Ajoute tes morceaux" }),
-      h("span", { class: "muted", style: "font-size:14px", text: "MP3, M4A, OGG, WAV… Sur ordinateur, tu peux aussi glisser les fichiers ici." }),
+      h("span", { class: "muted", style: "font-size:0.9333rem", text: "MP3, M4A, OGG, WAV… Sur ordinateur, tu peux aussi glisser les fichiers ici." }),
       h("button", { class: "btn primary", type: "button", html: I.upload + "Choisir des fichiers", onclick: () => musicInput.click() }));
     ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
     ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, () => drop.classList.remove("over")));
     drop.addEventListener("drop", async (ev) => { ev.preventDefault(); if (ev.dataTransfer.files.length) { const r = await Music.add(ev.dataTransfer.files); toast(r.added ? r.added + " morceau(x) ajouté(s)" : "Aucun fichier audio reconnu."); } });
 
     const list = h("ul", { class: "tracklist" });
-    const usage = h("p", { class: "muted", style: "font-size:13px" });
+    const usage = h("p", { class: "muted", style: "font-size:0.8667rem" });
     const unsub = Music.subscribe((st, tick) => {
       if (tick) return;
       if (st.error) { list.replaceChildren(h("div", { class: "empty", text: st.error })); return; }
@@ -796,7 +1191,7 @@
         timer.left = Math.max(0, Math.round((end - Date.now()) / 1000));
         if (face.isConnected) paint();
         if (timer.left === 0) {
-          stopTimer(); beep();
+          stopTimer(); Sfx.play("timer");
           if (timer.mode !== 5) { bumpDay("m", timer.mode); toast("Séance terminée : " + timer.mode + " minutes ajoutées à ta journée. Fais une pause !"); }
           else toast("Pause terminée, on s'y remet !");
           timer.left = timer.mode * 60; if (face.isConnected) paint(); renderTop(currentView());
@@ -811,15 +1206,9 @@
       h("div", { class: "panel", style: "display:flex;flex-direction:column;gap:16px;align-self:start" },
         h("div", { class: "eyebrow", text: "Minuteur de concentration" }), modes, face,
         h("div", { class: "row", style: "justify-content:center" }, startBtn, h("button", { class: "btn ghost", type: "button", text: "Remettre à zéro", onclick: () => { stopTimer(); timer.left = timer.mode * 60; paint(); } })),
-        h("p", { class: "muted", style: "font-size:13px;text-align:center", text: "Les minutes de travail terminées s'ajoutent à ta grille de régularité." }))));
+        h("p", { class: "muted", style: "font-size:0.8667rem;text-align:center", text: "Les minutes de travail terminées s'ajoutent à ta grille de régularité." }))));
     cleanup = () => unsub();
     return v;
-  }
-  function beep() {
-    try {
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      [0, 0.25, 0.5].forEach((t) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(0.2, ac.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.2); o.connect(g).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.22); });
-    } catch (e) {}
   }
   const currentView = () => { const hsh = location.hash.slice(1) || "accueil"; return hsh.startsWith("section-") || hsh.startsWith("defi-") ? "parcours" : hsh; };
 
@@ -836,15 +1225,26 @@
   player.append(pl.seek, h("div", { class: "wrap" },
     h("div", { class: "now" }, h("a", { class: "art", href: "#musique", "aria-label": "Ouvrir ma musique", html: I.music }), h("div", { style: "min-width:0" }, pl.name, pl.time)),
     h("div", { class: "ctrls" }, pl.shuffle, h("button", { class: "icon-btn", type: "button", "aria-label": "Précédent", html: I.prev, onclick: () => Music.prev() }), pl.play, h("button", { class: "icon-btn", type: "button", "aria-label": "Suivant", html: I.next, onclick: () => Music.next() }), pl.repeat),
-    h("div", { class: "right" }, h("span", { class: "muted", html: I.vol, style: "display:grid;width:18px" }), pl.vol)));
+    h("div", { class: "right" }, h("span", { class: "volwrap" }, h("span", { class: "muted", html: I.vol, style: "display:grid;width:18px" }), pl.vol),
+      h("button", { class: "icon-btn", type: "button", title: "Réduire le lecteur", "aria-label": "Réduire le lecteur", html: I.down, onclick: () => {
+        P.playerMin = true; savePrefs(); paintPlayer();
+        if (!localStorage.getItem(KEY + ":bulle")) { try { localStorage.setItem(KEY + ":bulle", "1"); } catch (e) {} toast("Lecteur réduit : touche la bulle en bas à droite pour le rouvrir."); }
+        bubble.focus();
+      } }))));
+  const bubble = h("button", { class: "player-bubble", type: "button", hidden: true, title: "Afficher le lecteur", "aria-label": "Afficher le lecteur de musique", html: I.music + '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>', onclick: () => { P.playerMin = false; savePrefs(); paintPlayer(); } });
+  document.body.append(bubble);
   pl.play.addEventListener("click", () => Music.toggle());
   pl.shuffle.addEventListener("click", () => Music.toggleShuffle());
   pl.repeat.addEventListener("click", () => Music.cycleRepeat());
   pl.vol.addEventListener("input", () => Music.setVolume(+pl.vol.value));
   pl.seek.addEventListener("click", (e) => { const r = pl.seek.getBoundingClientRect(); Music.seek((e.clientX - r.left) / r.width); });
-  Music.subscribe((st) => {
-    const show = st.tracks.length > 0;
+  let lastMusic = null;
+  function paintPlayer(st) {
+    st = st || lastMusic; if (!st) return; lastMusic = st;
+    const has = st.tracks.length > 0, show = has && !P.playerMin;
     player.hidden = !show;
+    bubble.hidden = !(has && P.playerMin);
+    bubble.classList.toggle("playing", !!st.playing);
     document.documentElement.style.setProperty("--player-h", show ? (innerWidth <= 640 ? "60px" : "64px") : "0px");
     if (!show) return;
     const t = st.tracks[st.current];
@@ -857,10 +1257,11 @@
     pl.repeat.setAttribute("aria-pressed", String(st.repeat !== "off"));
     pl.repeat.title = { all: "Répéter la playlist", one: "Répéter ce morceau", off: "Pas de répétition" }[st.repeat];
     pl.repeat.style.opacity = st.repeat === "one" ? "1" : "";
-    pl.repeat.innerHTML = I.repeat + (st.repeat === "one" ? '<span style="position:absolute;font-size:9px;font-weight:700">1</span>' : "");
+    pl.repeat.innerHTML = I.repeat + (st.repeat === "one" ? '<span style="position:absolute;font-size:0.6rem;font-weight:700">1</span>' : "");
     pl.repeat.style.position = "relative";
     if (document.activeElement !== pl.vol) pl.vol.value = st.volume;
-  });
+  }
+  Music.subscribe((st) => paintPlayer(st));
   Music.load();
 
   /* ---------- démarrage ---------- */

@@ -15,21 +15,26 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 - **Correction automatique** : chaque défi a des tests. En cas d'erreur, le site explique le problème en français (ligne, type d'erreur, conseil) et tu recommences jusqu'à ce que ce soit juste.
 - **Indices progressifs**, et une solution consultable après 3 essais.
 - **Parcours à débloquer**, XP, niveaux et série de jours d'affilée.
+- **Série et mission de rattrapage** : rater un jour arrête la série et retire quelques XP ; réussir à nouveau, de mémoire, un défi déjà fait les rend (et sauve la série si 2 jours ou moins ont été manqués).
+- **Rappels quotidiens** : notification du navigateur à l'heure choisie, ou événement quotidien à ajouter à son agenda (.ics).
+- **Paramètres** : thème clair, sombre ou automatique, taille du texte, animations, image de fond, taille du code et retour à la ligne, sons, lecteur de musique, méthode Git, rappels, sauvegarde et import de la progression.
+- **Effets sonores** : réussite, erreur, section débloquée, niveau suivant (désactivables).
+- **Application installable** sur ordinateur, Android et iPhone, utilisable hors ligne une fois chargée.
 - **Tableau de bord** avec grille de régularité.
 - **Journal d'apprentissage** pour noter difficultés et victoires.
-- **Mémo Git & GitHub** et, dans chaque section, les commandes exactes pour publier son projet.
-- **Ma musique de travail** : chacun ajoute ses propres morceaux depuis son ordinateur ou son téléphone (gardés dans le navigateur), avec un minuteur de concentration.
+- **Git & GitHub, facultatif et adapté à chacun** : trois méthodes au choix (dans le navigateur, GitHub Desktop, terminal), et dans chaque section les étapes de la méthode choisie.
+- **Ma musique de travail** : chacun ajoute ses propres morceaux depuis son ordinateur ou son téléphone (gardés dans le navigateur), avec un minuteur de concentration. Le lecteur se réduit en une petite bulle et se rouvre d'un geste.
 - **Le livre à télécharger** (PDF), directement depuis la page d'accueil.
 - **Pages « À propos et FAQ » et « Mentions légales et confidentialité »**, et un bel aperçu quand on partage le lien (réseaux sociaux, messageries).
 - **Accessible** : navigation au clavier, lien « Aller au contenu », contrastes vérifiés, mise en page testée sur téléphone.
 - **Image de fond** « constellation de code » et un petit secret caché quelque part dans le site…
 - **Animé** : apparitions en cascade, barres de progression qui se remplissent, compteurs qui défilent, « +XP » qui s'envole, confettis et section qui s'illumine quand elle se débloque (tout se calme si l'appareil demande moins d'animations).
-- Fonctionne sur **ordinateur et téléphone**. Thème sombre.
+- Fonctionne sur **ordinateur et téléphone**, en thème sombre ou clair.
 
 ## Comment ça marche
 
 - Les progrès, le code et la musique sont enregistrés **dans le navigateur de chaque visiteur** (localStorage et IndexedDB). Chaque ami qui ouvre le site a donc sa propre progression, sans compte ni serveur.
-- Le bouton « Exporter ma progression » (page d'accueil) permet de sauvegarder ou de changer d'appareil.
+- Le bouton « Exporter ma progression » (Paramètres, roue dentée en haut) permet de sauvegarder ou de changer d'appareil.
 - Python (environ 10 Mo) est téléchargé au premier défi, puis mis en cache par le navigateur.
 
 ## Structure du projet
@@ -38,6 +43,9 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 pythonnn/
 ├── index.html              # la page unique du site
 ├── favicon.svg
+├── manifest.webmanifest   # l'application installable (nom, icônes)
+├── sw.js                  # le service worker (hors ligne, notifications)
+├── img/icon-*.png         # les icônes de l'application
 ├── img/fond.svg            # l'image de fond
 ├── img/apercu.jpg          # l'image d'aperçu du lien partagé
 ├── livre/                  # le livre en PDF (téléchargeable depuis l'accueil)

@@ -1,0 +1,38 @@
+/* Pythonnn — service worker : rend le site installable et utilisable hors ligne.
+   - Fichiers du site : réseau d'abord (toujours la dernière version), copie de secours hors ligne.
+   - Bibliothèques des CDN (versions figées) : cache d'abord, téléchargées une seule fois. */
+const VERSION = "pythonnn-v3";
+const SHELL = [
+  "./", "index.html", "css/style.css", "favicon.svg", "manifest.webmanifest", "img/fond.svg", "img/fond-clair.svg", "img/icon-192.png",
+  "js/app.js", "js/runner.js", "js/py-worker.js", "js/harness.py", "js/music.js",
+  "js/data/sections-1.js", "js/data/sections-2.js", "js/data/sections-3.js", "js/data/sections-4.js",
+];
+const CDN = /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("pythonnn-") && k !== VERSION && k !== "pythonnn-cdn").map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (CDN.test(req.url)) {
+    e.respondWith(caches.open("pythonnn-cdn").then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
+  if (url.origin !== location.origin || url.pathname.endsWith(".pdf")) return;
+  e.respondWith(fetch(req).then((res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+    return res;
+  }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === "navigate" ? caches.match("index.html") : Response.error()))));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) if ("focus" in c) return c.focus();
+    return self.clients.openWindow("./#accueil");
+  }));
+});
