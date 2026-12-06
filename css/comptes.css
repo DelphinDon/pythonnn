@@ -1,0 +1,106 @@
+/* Pythonnn — comptes, défis entre joueurs, GitHub (js/comptes.js) */
+
+/* Bouton Compte dans la barre du haut */
+.top-stats .acct.on { padding: 0; }
+.acct-ini { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; font: 700 0.7333rem var(--font-mono, monospace); letter-spacing: 0.02em; position: relative; }
+.top-stats .acct.on .acct-ini::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--bg-2, var(--bg)); background: var(--ok); }
+.top-stats .acct[data-sync="busy"] .acct-ini::after, .top-stats .acct[data-sync="dirty"] .acct-ini::after { background: var(--yellow); }
+.top-stats .acct[data-sync="error"] .acct-ini::after { background: var(--err); }
+.top-stats .acct[aria-current="page"] { color: var(--yellow); background: var(--surface-2); }
+
+/* Page Compte */
+.acc { max-width: 860px; }
+.acc-auth { display: grid; gap: 18px; max-width: 560px; }
+.acc-tabs { justify-self: start; }
+.acc-form { display: grid; gap: 14px; }
+.acc-form h2 { margin: 0; }
+.acc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .acc-two { grid-template-columns: 1fr; } }
+.acc-field { display: grid; gap: 6px; font-size: 0.9333rem; font-weight: 600; }
+.acc-field input, .acc input[type="email"], .acc input[type="password"] { font: inherit; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--line-2); border-radius: 9px; padding: 10px 12px; width: 100%; min-height: 44px; }
+.acc-field input:focus, .acc input[type="password"]:focus { border-color: var(--blue); outline: none; }
+.acc-pw { position: relative; }
+.acc-pw input { padding-right: 76px; }
+.acc-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: none; background: var(--surface-2); color: var(--fg-2); border-radius: 7px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+.acc-check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.8667rem; color: var(--fg-2); line-height: 1.45; }
+.acc-check input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--yellow); }
+.acc-msg { font-size: 0.9333rem; line-height: 1.45; }
+.acc-msg:empty { display: none; }
+.acc-msg.ok { color: var(--ok); }
+.acc-msg.err { color: var(--err); }
+.acc-perks { list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.acc-perks li { display: flex; gap: 10px; align-items: center; color: var(--fg-2); font-size: 0.9333rem; }
+.acc-perks svg { width: 18px; height: 18px; flex: none; color: var(--blue-2); }
+.acc-sync { font-size: 0.8667rem; color: var(--muted); }
+.acc-sync[data-s="ok"] { color: var(--ok); }
+.acc-sync[data-s="error"] { color: var(--err); }
+.acc-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.acc-links .btn svg, .set-ctl .btn svg { width: 16px; height: 16px; }
+.acc-coderow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 14px 12px; font-size: 0.8667rem; background: var(--bg-2); }
+.acc-coderow .btn svg { width: 16px; height: 16px; }
+.acc .set-ctl input[type="password"] { width: 220px; max-width: 100%; min-height: 40px; }
+.acc .set-row code { font-family: var(--font-mono, monospace); font-size: 0.8rem; }
+
+/* Défis entre joueurs */
+.duels .panel h2 { display: flex; align-items: center; gap: 8px; }
+.duels .panel h2 svg { width: 20px; height: 20px; color: var(--yellow); }
+.duel-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.duel-col { display: grid; gap: 18px; }
+@media (max-width: 900px) { .duel-grid { grid-template-columns: 1fr; } }
+.duel-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 12px; }
+.duel-pick-h { grid-column: 1 / -1; margin-top: 6px; }
+.duel-opt { text-align: left; border: 1px solid var(--line-2); background: var(--bg); color: var(--fg-2); border-radius: 10px; padding: 10px 12px; cursor: pointer; font: inherit; font-size: 0.9333rem; min-height: 44px; transition: border-color .15s, background .15s; }
+.duel-opt:hover { border-color: var(--blue); color: var(--fg); }
+.duel-opt[aria-checked="true"] { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, var(--bg)); color: var(--fg); font-weight: 600; }
+.duel-lv { display: inline-block; font-family: var(--font-mono, monospace); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+.duel-lv.lv1 { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.duel-lv.lv2 { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--blue-2); }
+.duel-lv.lv3 { background: color-mix(in srgb, var(--err) 16%, transparent); color: var(--err); }
+.duel-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.duel-row:first-of-type { border-top: none; }
+.duel-main { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; }
+.duel-main span { font-size: 0.8667rem; }
+.duel-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pill.go { background: color-mix(in srgb, var(--yellow) 18%, transparent); color: var(--yellow); }
+.pill.lose { background: color-mix(in srgb, var(--err) 16%, transparent); color: var(--err); }
+.duel-board { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.duel-board li { display: grid; grid-template-columns: 28px 1fr auto; grid-template-areas: "rk name elo" "rk sub elo"; column-gap: 10px; padding: 8px 10px; border-radius: 9px; align-items: center; }
+.duel-board li.me { background: color-mix(in srgb, var(--yellow) 10%, transparent); }
+.duel-board .rk { grid-area: rk; font-family: var(--font-mono, monospace); color: var(--muted); font-weight: 700; }
+.duel-board li:nth-child(1) .rk { color: var(--yellow); }
+.duel-board b { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-board .muted { grid-area: sub; font-size: 0.8rem; }
+.duel-board .elo { grid-area: elo; font-family: var(--font-mono, monospace); font-weight: 700; color: var(--blue-2); }
+.duel-rules summary { cursor: pointer; font-weight: 600; }
+.duel-rules ul { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; color: var(--fg-2); }
+.duel-cta, .duel-hero { display: flex; gap: 18px; align-items: flex-start; }
+.duel-cta h2, .duel-hero h2 { margin: 4px 0 8px; }
+.duel-cta p, .duel-hero p { margin: 0 0 14px; max-width: 60ch; }
+.duel-cta-ic { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--yellow) 14%, var(--surface-2)); color: var(--yellow); flex: none; }
+.duel-cta-ic svg { width: 28px; height: 28px; }
+@media (max-width: 520px) { .duel-cta, .duel-hero { flex-direction: column; } }
+.big-btn { min-height: 50px; font-size: 1.0667rem; }
+.big-btn svg, .duel-hero .btn svg { width: 18px; height: 18px; }
+.duel-wait { display: grid; gap: 10px; justify-items: start; }
+.duel-wait p { margin: 0; }
+.duel-clock { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono, monospace); font-size: 1.2rem; padding: 4px 12px; border-radius: 99px; background: var(--surface-2); }
+.duel-clock svg { width: 18px; height: 18px; color: var(--yellow); }
+.duel-clock.late { color: var(--err); }
+.duel-clock.late svg { color: var(--err); }
+.duel-result h2 { font-size: 1.6rem; margin: 6px 0 14px; }
+.duel-result.win h2 { color: var(--ok); }
+.duel-result.lose h2 { color: var(--err); }
+.duel-res { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .duel-res { grid-template-columns: 1fr; } }
+.duel-res-col { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.duel-res-col.winner { border-color: var(--ok); }
+.duel-res-col pre { margin: 6px 0 0; max-height: 360px; overflow: auto; }
+.duel-sol { margin-top: 14px; }
+.duel-sol summary { cursor: pointer; font-weight: 600; }
+
+/* Barre d'onglets mobile : 7 entrées (avec Podcast et Défis) doivent tenir sur 320 px */
+@media (max-width: 420px) {
+  .nav { padding-left: max(2px, env(safe-area-inset-left, 0px)); padding-right: max(2px, env(safe-area-inset-right, 0px)); }
+  .nav a { flex: 1 1 0; min-width: 0; padding: 6px 0; font-size: 0.6533rem; letter-spacing: -0.01em; }
+  .nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

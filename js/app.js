@@ -1,6 +1,11 @@
 /* Pythonnn — application (vues, progression, défis, journal, musique). */
 (function () {
   "use strict";
+  // Branchements pour js/comptes.js (comptes, synchronisation, défis entre joueurs, GitHub).
+  const PN = (window.PN = window.PN || {});
+  PN.views = PN.views || {}; PN.hooks = Object.assign({ save: [], prefs: [], challenge: [], ready: [] }, PN.hooks || {});
+  const fire = (k, arg) => PN.hooks[k].forEach((f) => { try { f(arg); } catch (e) { console.error(e); } });
+  let BOOTED = false;
   const SECTIONS = window.SECTIONS;
   const PHASES = [
     { id: 1, name: "Les bases", sub: "Partie 1 du livre" },
@@ -21,9 +26,14 @@
   SECTIONS.forEach((s, si) => s.challenges.forEach((c, ci) => ALL.push({ ...c, section: s, si, ci })));
   const BY_ID = Object.fromEntries(ALL.map((c) => [c.id, c]));
   const TOTAL_XP = ALL.reduce((a, c) => a + XP[c.type], 0);
+  /* Données propres au site (js/data/extra.js) : code de départ allégé, exemple exact de sortie,
+     noms exigés, notions à maîtriser et pages du livre. Le livre, lui, garde son code de départ. */
+  const EXTRA = window.EXTRA || {};
+  const START = (c) => (EXTRA[c.id] && EXTRA[c.id].starter) || c.starter;
 
   /* ---------- icônes ---------- */
   const I = {
+    podcast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>',
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
     path: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg>',
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/></svg>',
@@ -59,8 +69,9 @@
   let S = EMPTY();
   try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(EMPTY(), JSON.parse(raw)); } catch (e) {}
   let saveT = null;
-  function save(now) {
+  function save(now, quiet) {
     clearTimeout(saveT);
+    if (BOOTED && !quiet) { S.u = Date.now(); fire("save"); }
     const w = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Impossible d'enregistrer : la mémoire du navigateur est pleine ou bloquée."); } };
     if (now) w(); else saveT = setTimeout(w, 400);
   }
@@ -85,7 +96,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", theme === "light" ? "#f4f6fa" : "#0a101b");
   }
-  function savePrefs() { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); }
+  function savePrefs() { P.u = Date.now(); try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); fire("prefs"); }
   [darkMQ, motionMQ].forEach((m) => m.addEventListener && m.addEventListener("change", applyPrefs));
   applyPrefs();
 
@@ -193,54 +204,80 @@
   function sectionUnlocked(s) { const i = SECTIONS.indexOf(s); return i === 0 || sectionDone(SECTIONS[i - 1]); }
   function challengeUnlocked(c) { return sectionUnlocked(c.section) && (c.ci === 0 || isDone(c.section.challenges[c.ci - 1].id)); }
   const earnedXp = () => ALL.filter((c) => isDone(c.id)).reduce((a, c) => a + XP[c.type], 0);
-  const xp = () => Math.max(0, earnedXp() - (S.repair ? S.repair.xp : 0));
+  const xp = () => earnedXp();
   const nextChallenge = () => ALL.find((c) => !isDone(c.id));
   function level() { const x = xp(); const n = Math.floor(x / LEVEL_XP) + 1; return { n, title: LEVEL_TITLES[Math.min(n - 1, LEVEL_TITLES.length - 1)], into: x % LEVEL_XP }; }
-  function streak() {
-    let n = 0; const d = new Date();
-    if (!S.days[todayKey(d)]) d.setDate(d.getDate() - 1);
-    while (S.days[todayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
-    return n;
-  }
-
-  /* ---------- série : jour manqué et mission de rattrapage ----------
-     Rater un jour arrête la série et retire des XP (10 par jour manqué, 30 au plus).
-     Pour les récupérer : réussir à nouveau, de mémoire, un défi déjà réussi.
-     Si au plus 2 jours manquent, la mission comble aussi les trous et la série continue. */
+  /* ---------- série : la flamme ----------
+     - Un jour compte quand au moins un défi est réussi ce jour-là (nouveau ou refait).
+     - Chaque nouveau jour, la flamme est éteinte ; elle se rallume au premier défi réussi.
+     - 1 jour manqué : la flamme est gelée, la série attend ; un défi réussi aujourd'hui la dégèle.
+     - 2 jours manqués : mission de sauvetage (un ancien défi tiré au hasard, à refaire de mémoire).
+     - 3 jours manqués ou plus : la série est perdue et repart de 0.
+     - Plus de 10 jours : flamme plus intense ; plus de 20 jours : flamme déchaînée. */
   const addDays = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return todayKey(d); };
   const dayDiff = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
-  function streakEnding(k) { let n = 0; while (S.days[k]) { n++; k = addDays(k, -1); } return n; }
-  function holesSince(from) { const out = [], today = todayKey(); for (let k = addDays(from, 1); k < today; k = addDays(k, 1)) if (!S.days[k]) out.push(k); return out; }
-  function pickRepair(not) {
-    const done = ALL.filter((c) => isDone(c.id) && c.id !== not);
-    const pool = done.filter((c) => c.type !== "projet");
-    const list = (pool.length ? pool : done).slice(-30);
-    return list.length ? list[(Math.random() * list.length) | 0].id : null;
-  }
-  function checkStreak() {
-    if (S.repair && !BY_ID[S.repair.cid]) delete S.repair;
-    const today = todayKey();
-    let L = null; for (const d in S.days) if (d < today && (!L || d > L)) L = d;
-    if (!L || dayDiff(L, today) - 1 < 1) return;
-    if (S.gapFrom && L <= S.gapFrom) return;
-    S.gapFrom = L;
-    const missed = dayDiff(L, today) - 1, earned = earnedXp();
-    if (earned > 0) {
-      const prev = S.repair, cid = prev ? prev.cid : pickRepair();
-      if (cid) S.repair = { cid, xp: Math.min((prev ? prev.xp : 0) + Math.min(10 * missed, 30), 50, earned), from: L, missed, prevStreak: streakEnding(L), started: prev ? prev.started : false, tries: prev ? prev.tries || 0 : 0, backup: prev ? prev.backup : undefined };
-    }
+  // Passage à la flamme : l'ancien système (XP retirés) est abandonné, les XP sont rendus.
+  if (!S.flameFrom) {
+    S.flameFrom = todayKey();
+    if (S.repair) { if (S.repair.started && S.repair.backup !== undefined && BY_ID[S.repair.cid]) S.code[S.repair.cid] = S.repair.backup; delete S.repair; }
+    delete S.gapFrom;
     save(true);
   }
-  function completeRepair() {
-    const r = S.repair, holes = holesSince(r.from), saved = holes.length > 0 && holes.length <= 2;
-    if (saved) holes.forEach((k) => { S.days[k] = { a: 0, m: 0, r: 1 }; });
-    delete S.repair; save(true);
-    return { xp: r.xp, saved, missed: holes.length };
+  // Jour « réussi » : un défi réussi (d), un jour sauvé par l'ancien système (r), ou, avant la flamme, toute activité.
+  function dayDone(k) { const d = S.days[k]; if (!d) return false; return !!(d.d || d.r) || (k < S.flameFrom && ((d.a || 0) > 0 || (d.m || 0) > 0)); }
+  // Jour qui ne casse pas la série : réussi, ou comblé (g = dégelé ou sauvé par une mission).
+  const linked = (k) => dayDone(k) || !!(S.days[k] && S.days[k].g);
+  function runEnding(k) { let n = 0; while (linked(k)) { if (dayDone(k)) n++; k = addDays(k, -1); } return n; }
+  function flameState() {
+    const today = todayKey(), doneToday = dayDone(today);
+    let L = null; for (const k in S.days) if (k < today && linked(k) && (!L || k > L)) L = k;
+    const prev = L ? runEnding(L) : 0;
+    const gap = L && prev > 0 ? dayDiff(L, today) - 1 : Infinity;
+    const st = { today, L, prev, gap, doneToday };
+    if (doneToday) { st.state = "lit"; st.n = runEnding(today); }
+    else if (gap === 0) { st.state = "off"; st.n = prev; }
+    else if (gap === 1) { st.state = "frozen"; st.n = prev; }
+    else if (gap === 2) { st.state = "rescue"; st.n = prev; }
+    else { st.state = "off"; st.n = 0; st.lost = prev; }
+    st.rescue = gap === 2; // la mission reste possible aujourd'hui, même après un défi ordinaire
+    st.tier = st.state !== "lit" ? "" : st.n >= 20 ? "blaze" : st.n >= 10 ? "hot" : "";
+    return st;
+  }
+  const streak = () => flameState().n;
+  function pickMission(not) {
+    const done = ALL.filter((c) => isDone(c.id) && c.id !== not);
+    const pool = done.filter((c) => c.type !== "projet");
+    const list = pool.length ? pool : done;
+    return list.length ? list[(Math.random() * list.length) | 0].id : null;
+  }
+  // Prépare (ou range) la mission de sauvetage selon l'état de la flamme.
+  function checkStreak() {
+    const f = flameState();
+    if (S.mission && (!BY_ID[S.mission.cid] || !f.rescue || S.mission.L !== f.L)) {
+      if (S.mission.started && S.mission.backup !== undefined && BY_ID[S.mission.cid]) S.code[S.mission.cid] = S.mission.backup;
+      delete S.mission; save(true);
+    }
+    if (f.rescue && !S.mission) {
+      const cid = pickMission() || (nextChallenge() || {}).id;
+      if (cid) { S.mission = { cid, L: f.L, prev: f.prev, started: false, tries: 0 }; save(true); }
+    }
+    return f;
+  }
+  // À appeler à chaque défi réussi : rallume la flamme, dégèle (1 jour manqué) ou sauve (mission).
+  function flameOnSuccess(isMission) {
+    const before = flameState();
+    if (before.gap === 1) S.days[addDays(before.L, 1)] = Object.assign(S.days[addDays(before.L, 1)] || { a: 0, m: 0 }, { g: 1 });
+    if (isMission && before.gap === 2) [1, 2].forEach((i) => { const k = addDays(before.L, i); S.days[k] = Object.assign(S.days[k] || { a: 0, m: 0 }, { g: 1 }); });
+    bumpDay("d");
+    if (isMission) delete S.mission;
+    save(true);
+    const after = flameState();
+    return { before, after, relit: !before.doneToday, thawed: before.gap === 1, saved: isMission && before.gap === 2 };
   }
   checkStreak();
 
   /* ---------- en-tête ---------- */
-  const NAV = [["accueil", "Accueil", I.home], ["parcours", "Parcours", I.path], ["journal", "Journal", I.book], ["git", "Git", I.git], ["musique", "Musique", I.music]];
+  const NAV = [["accueil", "Accueil", I.home], ["parcours", "Parcours", I.path], ["journal", "Journal", I.book], ["podcast", "Podcast", I.podcast], ["git", "Git", I.git], ["musique", "Musique", I.music]];
   $("#nav").append(...NAV.map(([id, label, icon]) => h("a", { href: "#" + id, "data-v": id, html: icon + "<span>" + label + "</span>" })));
   $(".top-stats").append(h("a", { class: "icon-btn gear", href: "#parametres", "data-v": "parametres", title: "Paramètres", "aria-label": "Paramètres", html: I.gear }));
   let lastXp = null, justUnlocked = null;
@@ -268,7 +305,7 @@
   function renderTop(view) {
     document.querySelectorAll("#nav a, .gear").forEach((a) => a.removeAttribute("aria-current"));
     const cur = document.querySelector(`#nav a[data-v="${view}"], .gear[data-v="${view}"]`); if (cur) cur.setAttribute("aria-current", "page");
-    $("#chipStreak").innerHTML = I.flame + streak();
+    paintFlameChip();
     const x = xp(), chip = $("#chipXp");
     chip.innerHTML = I.star + x + '<span class="lbl"> XP</span>';
     if (lastXp !== null && x > lastXp && !REDUCED()) {
@@ -278,6 +315,20 @@
       document.body.append(f); setTimeout(() => f.remove(), 1400);
     }
     lastXp = x;
+  }
+  const FLAME_SVG = '<svg class="flame-svg" viewBox="0 0 24 24" aria-hidden="true"><path class="fl-out" d="M12 1.6c1.1 4.2 5.4 6.2 5.4 11.6a5.4 5.4 0 0 1-10.8 0c0-2.2 1-3.8 2.2-4.9 0 2.1 1 3.2 2.1 3.2 0-3.2-1.2-6.4 1.1-9.9z"/><path class="fl-in" d="M12.1 10.6c.7 2.1 2.8 3.2 2.8 5.6a2.8 2.8 0 0 1-5.6 0c0-1.3.6-2.2 1.3-2.8.1 1.1.6 1.6 1.2 1.6 0-1.6-.4-2.8.3-4.4z"/></svg>';
+  const FLAME_TXT = {
+    lit: (n) => "Flamme allumée : défi du jour réussi. " + n + " jour" + (n > 1 ? "s" : "") + " d'affilée.",
+    off: (n) => n ? "Flamme éteinte : réussis un défi aujourd'hui pour la rallumer (" + n + " jour" + (n > 1 ? "s" : "") + " d'affilée)." : "Réussis un défi pour allumer ta flamme.",
+    frozen: (n) => "Flamme gelée : tu as manqué hier. Un défi réussi aujourd'hui la dégèle et garde ta série de " + n + " jour" + (n > 1 ? "s" : "") + ".",
+    rescue: (n) => "Série en danger : 2 jours manqués. Relève la mission de sauvetage aujourd'hui pour garder tes " + n + " jour" + (n > 1 ? "s" : "") + ".",
+  };
+  function paintFlameChip() {
+    const f = flameState(), chip = $("#chipStreak");
+    chip.dataset.flame = f.state; chip.dataset.tier = f.tier;
+    chip.title = FLAME_TXT[f.state](f.n);
+    chip.setAttribute("aria-label", chip.title);
+    chip.innerHTML = FLAME_SVG + "<b>" + f.n + "</b>";
   }
   PyRunner.onState((s) => { const e = $("#engine"); e.dataset.s = s; e.title = { idle: "Python pas encore chargé", loading: "Chargement de Python…", ready: "Python est prêt", error: "Python n'a pas pu se charger" }[s] || ""; });
 
@@ -291,7 +342,8 @@
     let view = hash, node;
     if (hash.startsWith("section-")) { const s = SECTIONS.find((x) => x.id === hash.slice(8)); node = s ? viewSection(s) : null; view = "parcours"; }
     else if (hash.startsWith("defi-")) { const c = BY_ID[hash.slice(5)]; node = c ? viewChallenge(c) : null; view = "parcours"; }
-    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, musique: viewMusic, apropos: viewAbout, mentions: viewLegal, parametres: viewSettings }[hash] || (() => null))();
+    else if (PN.views[hash.split("-")[0]]) { const k = hash.split("-")[0], r = PN.views[k](hash.slice(k.length + 1)) || {}; node = r.node; view = r.view || k; }
+    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, musique: viewMusic, podcast: () => (window.Podcast ? Podcast.view() : null), apropos: viewAbout, mentions: viewLegal, parametres: viewSettings }[hash] || (() => null))();
     if (!node) { location.replace("#accueil"); return; }
     app.replaceChildren(node);
     animateView(node);
@@ -324,12 +376,14 @@
   function viewAbout() {
     const faq = [
       ["Faut-il déjà savoir programmer ?", "Non. La section 1 part de zéro : afficher un texte, utiliser des variables, prendre des décisions. Chaque notion est expliquée avant d'être utilisée."],
+      ["Il existe une version audio ?", "Oui : « Maîtriser Python, le podcast », un épisode par chapitre (onglet Podcast). L'épisode N correspond au chapitre N et à la section N. Le lecteur continue pendant que tu navigues, reprend là où tu t'étais arrêté, et chaque épisode peut être gardé sur ton appareil pour l'écouter sans connexion. C'est une voix de synthèse française ; le code n'est pas dicté mais expliqué."],
       ["Combien ça coûte ?", "Rien. Le site et le livre en PDF sont gratuits, sans publicité et sans compte à créer."],
       ["Faut-il installer quelque chose ?", "Non pour commencer : Python s'exécute directement dans ton navigateur (environ 10 Mo téléchargés au premier défi). Pour les projets, le livre explique comment installer Python et VS Code sur ton ordinateur."],
       ["Comment mes réponses sont-elles corrigées ?", "Chaque défi a des tests automatiques. Quand tu cliques sur « Vérifier », ton code est exécuté et comparé aux résultats attendus. En cas d'erreur, le site t'explique le problème en français."],
       ["Je suis bloqué sur un défi, que faire ?", "Ouvre les indices, un par un. Après trois essais, une solution possible devient consultable. Note ton blocage dans le journal : relire ses difficultés résolues est très motivant."],
       ["Où sont enregistrés mes progrès ?", "Uniquement dans ton navigateur, sur ton appareil. Pour changer d'appareil, utilise « Exporter ma progression » dans les Paramètres (roue dentée en haut), puis « Importer » sur l'autre appareil."],
-      ["Que se passe-t-il si je rate un jour ?", "Ta série de jours d'affilée s'arrête et tu perds quelques XP (10 par jour manqué, 30 au plus), jamais tes défis réussis. Une mission de rattrapage apparaît sur l'accueil : réussis à nouveau, de mémoire, un défi déjà fait pour récupérer tes XP. Si tu as manqué 2 jours ou moins, la mission sauve aussi ta série."],
+      ["Comment marche la flamme ?", "Chaque jour, ta flamme commence éteinte et se rallume dès que tu réussis un défi. Le chiffre à côté compte tes jours d'affilée. Après 10 jours, elle devient plus intense ; après 20 jours, elle se déchaîne."],
+      ["Que se passe-t-il si je rate un jour ?", "1 jour manqué : ta flamme est gelée, mais la série tient ; un défi réussi le lendemain la dégèle. 2 jours manqués : une mission de sauvetage apparaît sur l'accueil (un ancien défi tiré au hasard, à refaire de mémoire le jour même) pour garder ta série. 3 jours manqués : la série est perdue et repart de 0. Tes défis réussis et tes XP ne sont jamais retirés."],
       ["Peut-on installer Pythonnn comme une application ?", "Oui. Dans les Paramètres, section « Application », un bouton l'installe sur ton ordinateur ou ton téléphone (Android, ou iPhone via Partager puis « Sur l'écran d'accueil »). Il s'ouvre alors en plein écran, comme une vraie application."],
       ["Combien de temps faut-il ?", "À raison de quelques heures par semaine, compte quelques mois pour tout le parcours. Mieux vaut un peu chaque jour qu'une longue séance par semaine."],
       ["Ça marche sur téléphone ?", "Oui, tout le site fonctionne sur téléphone. Pour écrire beaucoup de code, un ordinateur reste plus confortable."],
@@ -358,21 +412,34 @@
     const bloc = (titre, paras) => h("div", { class: "panel legal" }, h("h2", { text: titre }), paras.map((p) => h("p", { html: p })));
     return h("section", { class: "view" },
       h("div", null, h("div", { class: "eyebrow", text: "Informations" }), h("h1", { style: "margin-top:6px", text: "Mentions légales et confidentialité" }),
-        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "En bref : pas de compte, pas de cookie publicitaire, pas de mesure d'audience. Tes progrès restent sur ton appareil." })),
+        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "En bref : le compte est facultatif, pas de cookie publicitaire, pas de mesure d'audience. Sans compte, tes progrès restent sur ton appareil." })),
       bloc("Éditeur", ["Pythonnn est un projet éducatif personnel et non commercial, proposé gratuitement."]),
       bloc("Hébergement", ["Le site est hébergé par Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis (vercel.com)."]),
       bloc("Tes données", [
-        "Pythonnn ne possède <b>aucun serveur ni base de données</b> : rien de ce que tu écris n'est envoyé à l'éditeur du site.",
+        "<b>Sans compte</b>, rien de ce que tu écris n'est envoyé en ligne : tout reste sur ton appareil.",
         "Ta progression, ton code, ton journal et tes réglages sont enregistrés dans le <b>stockage local de ton navigateur</b> (localStorage). Les morceaux de musique que tu ajoutes restent dans ton navigateur (IndexedDB) et ne sont jamais envoyés en ligne.",
         "Tu peux tout effacer à tout moment avec « Tout recommencer » dans les Paramètres, ou en supprimant les données du site dans les réglages de ton navigateur.",
       ]),
+      bloc("Compte Pythonnn (facultatif)", [
+        "Le compte sert uniquement à <b>retrouver ta progression sur tous tes appareils</b> et à jouer aux défis entre joueurs. Le site reste entièrement utilisable sans compte.",
+        "Données enregistrées : ton <b>prénom</b>, ton <b>nom</b>, ton <b>adresse email</b> et ton <b>mot de passe</b> (stocké uniquement sous forme chiffrée, illisible, même pour l'éditeur), ainsi qu'une copie de ta progression, de ton code, de ton journal et de tes réglages.",
+        "Ce qui est visible par les autres membres connectés : ton <b>pseudo</b> (par défaut « Prénom N. », modifiable), ton classement et tes résultats aux défis. Ton code d'un défi est montré à ton adversaire seulement une fois le défi terminé. Ton nom complet et ton email ne sont jamais montrés.",
+        "Ces données sont hébergées par <b>Supabase</b> (Supabase Inc.), sur des serveurs situés dans l'Union européenne (Irlande). Les emails du compte (confirmation de l'adresse, mot de passe oublié) sont envoyés par <b>Brevo</b> (Sendinblue SAS, France), qui reçoit seulement ton adresse email pour cet envoi. Ces données servent seulement au fonctionnement du compte : aucune publicité, aucune revente, aucun partage.",
+        "Base légale : l'exécution du service que tu demandes en créant ton compte. Durée : tant que ton compte existe. Tu peux <b>supprimer ton compte et toutes ses données</b> à tout moment depuis la page Compte : la suppression est immédiate et définitive.",
+        "Tes droits (RGPD) : accès, rectification, effacement, portabilité (bouton « Exporter » dans les Paramètres). Tu peux aussi adresser une réclamation à la CNIL (cnil.fr).",
+      ]),
+      bloc("GitHub (facultatif)", [
+        "Si tu connectes GitHub, tu autorises Pythonnn à créer et mettre à jour <b>tes dépôts publics</b> pour y envoyer ton code. La clé d'accès fournie par GitHub reste <b>dans ton navigateur</b> et sert uniquement aux envois que tu demandes. Ton identité GitHub (nom d'utilisateur, email) est associée à ton compte.",
+        "Tu peux retirer cet accès à tout moment depuis la page Compte, ou sur GitHub : Settings, Applications, Authorized OAuth Apps.",
+      ]),
       bloc("Services tiers", [
         "Pour fonctionner, le site charge des fichiers depuis des services publics : les polices de caractères (Google Fonts), l'éditeur de code (cdnjs, Cloudflare) et le moteur Python (jsDelivr). Comme pour tout site web, ces services reçoivent l'adresse IP de ton appareil au moment du téléchargement.",
+        "Si tu utilises un compte, le site échange des données avec Supabase (connexion et synchronisation) et, si tu le demandes, avec GitHub.",
         "L'hébergeur peut conserver des journaux techniques (adresse IP, date, page demandée) pour la sécurité du service.",
       ]),
-      bloc("Cookies", ["Pythonnn n'utilise aucun cookie publicitaire ni outil de mesure d'audience. Aucun bandeau de consentement n'est donc nécessaire."]),
+      bloc("Cookies", ["Pythonnn n'utilise aucun cookie publicitaire ni outil de mesure d'audience. Si tu te connectes, ta session est gardée dans le stockage local du navigateur, uniquement pour rester connecté. Aucun bandeau de consentement n'est donc nécessaire."]),
       bloc("Propriété intellectuelle", ["Les textes, exercices et le livre « Maîtriser Python » sont mis à disposition pour un usage personnel et éducatif. Le code que tu écris t'appartient."]),
-      h("p", { class: "muted", style: "font-size:0.8667rem", text: "Dernière mise à jour : novembre 2026." }));
+      h("p", { class: "muted", style: "font-size:0.8667rem", text: "Dernière mise à jour : décembre 2026." }));
   }
 
   /* ---------- accueil ---------- */
@@ -409,22 +476,9 @@
         h("h2", { text: "Maîtriser Python, de zéro au niveau professionnel" }),
         h("p", { class: "muted", text: "Télécharge le livre avant de commencer : chaque chapitre correspond à une section du site, avec les explications, les exercices et les projets." }),
         h("div", { class: "row", style: "gap:10px;flex-wrap:wrap" },
-          h("a", { class: "btn go", href: LIVRE_PDF, download: "Maitriser-Python.pdf", target: "_blank", rel: "noopener", html: I.book + "Télécharger le livre (PDF)" })))));
+          h("a", { class: "btn go", href: LIVRE_PDF, download: "Maitriser-Python.pdf", target: "_blank", rel: "noopener", html: I.book + "Télécharger le livre (PDF)" }), h("a", { class: "btn", href: "#podcast", html: I.podcast + "Écouter le podcast" })))));
 
-    const heat = h("div", { class: "heat", "aria-label": "Jours d'activité sur les 26 dernières semaines" });
-    const end = new Date(), start = new Date(); start.setDate(end.getDate() - 7 * 26 + 1); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const k = todayKey(d), e = S.days[k], score = e ? (e.a || 0) + Math.floor((e.m || 0) / 15) : 0;
-      const lvl = score === 0 ? "" : score < 2 ? "l1" : score < 4 ? "l2" : score < 7 ? "l3" : "l4";
-      heat.append(h("i", { class: (lvl + (k === todayKey() ? " today" : "")).trim() || null, title: d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + (e ? ` : ${e.a || 0} action(s), ${e.m || 0} min de concentration` : " : rien") }));
-    }
-    const heatWrap = h("div", { class: "heat-wrap" }, heat);
-    v.append(h("div", { class: "panel" },
-      h("div", { class: "row" }, h("div", null, h("div", { class: "eyebrow", text: "Régularité" }), h("h2", { style: "margin-top:4px", text: "Mes jours de pratique" })), h("div", { class: "spacer" }), h("a", { class: "btn small", href: "#musique", text: "Lancer une séance de concentration" })),
-      h("p", { class: "muted", style: "margin:8px 0 14px;font-size:0.9333rem", text: "Chaque défi réussi, case cochée ou séance de concentration colore la journée. Vise un peu chaque jour plutôt que beaucoup une fois par semaine." }),
-      heatWrap,
-      h("div", { class: "legend", html: 'Moins <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Plus'  })));
-    requestAnimationFrame(() => (heatWrap.scrollLeft = heatWrap.scrollWidth));
+    v.append(regularityPanel());
 
     v.append(h("div", null, h("div", { class: "eyebrow", style: "margin-bottom:10px", text: "Les 5 phases" }),
       h("div", { class: "phases-mini" }, PHASES.map((p) => {
@@ -435,38 +489,139 @@
 
     return v;
   }
+  /* ---------- graphique « Régularité » : courbe d'activité, style terminal Python ---------- */
+  let regRange = 30;
+  const dayScore = (e) => (e ? (e.a || 0) + Math.floor((e.m || 0) / 15) : 0);
+  function regularityPanel() {
+    const panel = h("div", { class: "panel reg-panel" });
+    const paint = () => {
+      const days = [];
+      for (let i = regRange - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = todayKey(d), e = S.days[k]; days.push({ k, d, e, y: dayScore(e), ok: dayDone(k) }); }
+      const active = days.filter((x) => x.y > 0).length, total = days.reduce((a, x) => a + x.y, 0);
+      const best = days.reduce((b, x) => (x.y > b.y ? x : b), days[0]);
+      const defis = days.reduce((a, x) => a + ((x.e && x.e.d) || 0), 0);
+      const seg = h("div", { class: "seg reg-range", role: "radiogroup", "aria-label": "Période" },
+        [[30, "30 j"], [90, "90 j"]].map(([n, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(regRange === n), text: t, onclick: () => { regRange = n; paint(); } })));
+      panel.replaceChildren(
+        h("div", { class: "row" },
+          h("div", null, h("div", { class: "eyebrow", text: "Régularité" }), h("h2", { style: "margin-top:4px", text: "Mon activité, jour après jour" })),
+          h("div", { class: "spacer" }), seg),
+        h("div", { class: "reg-term", "aria-hidden": "true", html: '<span class="k">&gt;&gt;&gt;</span> pythonnn.<span class="f">regularite</span>(jours=<span class="n">' + regRange + '</span>)' }),
+        h("div", { class: "reg-kpis" },
+          kpi(active + "/" + regRange, "jours actifs"), kpi(String(total), "actions"), kpi(String(defis), "défis réussis"), kpi(best.y ? String(best.y) : "–", best.y ? "record, le " + best.d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "record")),
+        regChart(days),
+        h("div", { class: "row reg-foot" },
+          h("p", { class: "muted", text: "Chaque défi réussi, case cochée ou quart d'heure de concentration compte une action. Vise un peu chaque jour plutôt que beaucoup une fois par semaine." }),
+          h("div", { class: "spacer" }), h("a", { class: "btn small", href: "#musique", text: "Lancer une séance de concentration" })),
+        h("details", { class: "reg-table" }, h("summary", { text: "Voir les données en tableau" }),
+          h("div", { class: "reg-table-wrap" }, h("table", null,
+            h("thead", null, h("tr", null, h("th", { text: "Jour" }), h("th", { text: "Actions" }), h("th", { text: "Défis réussis" }), h("th", { text: "Minutes de concentration" }))),
+            h("tbody", null, days.slice().reverse().map((x) => h("tr", null, h("td", { text: x.d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) }), h("td", { text: String(x.y) }), h("td", { text: String((x.e && x.e.d) || 0) }), h("td", { text: String((x.e && x.e.m) || 0) }))))))));
+    };
+    paint();
+    return panel;
+  }
+  const kpi = (b, t) => h("div", { class: "reg-kpi" }, h("b", { text: b }), h("span", { text: t }));
+  // Courbe lissée monotone (ne descend jamais sous zéro entre deux points).
+  function monotonePath(pts) {
+    const n = pts.length; if (n < 2) return "";
+    const dx = [], m = [], t = [];
+    for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+    let d = "M" + pts[0][0].toFixed(1) + "," + pts[0][1].toFixed(1);
+    for (let i = 0; i < n - 1; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], h3 = dx[i] / 3;
+      d += "C" + (x0 + h3).toFixed(1) + "," + (y0 + t[i] * h3).toFixed(1) + " " + (x1 - h3).toFixed(1) + "," + (y1 - t[i + 1] * h3).toFixed(1) + " " + x1.toFixed(1) + "," + y1.toFixed(1);
+    }
+    return d;
+  }
+  function regChart(days) {
+    const W = Math.round(Math.max(300, Math.min(1040, (window.innerWidth || 800) - 90))), H = W < 520 ? 200 : 230, L = 34, R = 14, T = 14, B = 26, n = days.length;
+    const max = Math.max(4, ...days.map((x) => x.y)), top = Math.ceil(max / 4) * 4;
+    const X = (i) => L + (i * (W - L - R)) / (n - 1), Y = (v) => T + (H - T - B) * (1 - v / top);
+    const pts = days.map((x, i) => [X(i), Y(x.y)]);
+    const line = monotonePath(pts), area = line + "L" + X(n - 1).toFixed(1) + "," + Y(0) + "L" + X(0) + "," + Y(0) + "Z";
+    let g = "";
+    for (let k = 0; k <= 4; k++) { const v = (top / 4) * k, y = Y(v).toFixed(1); g += '<line class="rg-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/><text class="rg-ax" x="' + (L - 8) + '" y="' + y + '" dy="0.32em" text-anchor="end">' + v + "</text>"; }
+    const step = n <= 30 ? 7 : 14;
+    days.forEach((x, i) => { if ((n - 1 - i) % step === 0) g += '<text class="rg-ax" x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (i === n - 1 ? "auj." : x.d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "")) + "</text>"; });
+    // repères des jours réussis (flamme) : petits points sur la ligne de base
+    let ticks = ""; days.forEach((x, i) => { if (x.ok) ticks += '<rect class="rg-ok" x="' + (X(i) - 1.5).toFixed(1) + '" y="' + (Y(0) + 4) + '" width="3" height="5" rx="1.5"/>'; });
+    const last = pts[n - 1];
+    const svg = '<svg class="rg-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Courbe des actions par jour sur ' + n + ' jours">' +
+      '<defs><linearGradient id="rgFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8fd6" stop-opacity="0.45"/><stop offset="0.7" stop-color="#4f8fd6" stop-opacity="0.08"/><stop offset="1" stop-color="#4f8fd6" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="rgLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4f8fd6"/><stop offset="0.75" stop-color="#77aef0"/><stop offset="1" stop-color="#f2c84b"/></linearGradient></defs>' +
+      g + '<path class="rg-area" d="' + area + '"/><path class="rg-line" d="' + line + '" pathLength="1"/>' + ticks +
+      '<circle class="rg-now-halo" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="9"/><circle class="rg-now" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4.5"/>' +
+      '<line class="rg-cross" x1="0" x2="0" y1="' + T + '" y2="' + Y(0) + '" visibility="hidden"/><circle class="rg-dot" r="5" visibility="hidden"/></svg>';
+    const wrap = h("div", { class: "rg-wrap", html: svg });
+    const tip = h("div", { class: "rg-tip", hidden: true }); wrap.append(tip);
+    const el = wrap.firstChild, cross = el.querySelector(".rg-cross"), dot = el.querySelector(".rg-dot");
+    const show = (clientX) => {
+      const r = el.getBoundingClientRect(), xv = ((clientX - r.left) / r.width) * W;
+      const i = Math.max(0, Math.min(n - 1, Math.round(((xv - L) / (W - L - R)) * (n - 1)))), x = days[i];
+      cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", X(i)); dot.setAttribute("cy", Y(x.y)); dot.setAttribute("visibility", "visible");
+      const e = x.e || {};
+      tip.innerHTML = "<b>" + esc(x.d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })) + "</b><span>" + x.y + " action" + (x.y > 1 ? "s" : "") + "</span><small>" + (e.d || 0) + " défi(s) réussi(s) · " + (e.m || 0) + " min de concentration" + (x.ok ? " · flamme allumée" : "") + "</small>";
+      tip.hidden = false;
+      const px = (X(i) / W) * r.width;
+      tip.style.left = Math.max(70, Math.min(r.width - 70, px)) + "px";
+    };
+    const hide = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+    el.addEventListener("pointermove", (e) => show(e.clientX));
+    el.addEventListener("pointerdown", (e) => show(e.clientX));
+    el.addEventListener("pointerleave", hide);
+    return wrap;
+  }
   const stat = (b, s) => h("div", { class: "stat" }, h("b", { text: String(b) }), h("span", { text: s }));
 
-  /* ---------- carte « série » de l'accueil ---------- */
+  /* ---------- carte « flamme » de l'accueil ---------- */
   function streakCard() {
-    const r = S.repair && BY_ID[S.repair.cid] ? S.repair : null;
-    if (r) {
-      const c = BY_ID[r.cid], holes = holesSince(r.from).length, saveable = holes > 0 && holes <= 2;
-      const jours = r.missed + " jour" + (r.missed > 1 ? "s" : "");
-      return h("div", { class: "panel mission" },
-        h("div", { class: "mission-ic", html: I.flame }),
-        h("div", { class: "mission-txt" },
-          h("div", { class: "eyebrow", text: "Mission de rattrapage" }),
-          h("h2", { text: "Récupère tes " + r.xp + " XP" }),
-          h("p", { class: "muted", text: "Tu n'as pas pratiqué pendant " + jours + " : ta série s'est arrêtée et tu as perdu " + r.xp + " XP. Réussis à nouveau « " + c.title + " » (section " + c.section.n + "), de mémoire, pour les récupérer" + (saveable ? " et sauver ta série de " + r.prevStreak + " jour" + (r.prevStreak > 1 ? "s" : "") + "." : ".") }),
-          h("div", { class: "row", style: "margin-top:4px" },
-            h("a", { class: "btn go", href: "#defi-" + c.id, html: I.play + "Relever la mission" }),
-            r.started ? null : h("button", { class: "btn small ghost", type: "button", text: "Un autre défi", onclick: () => { const n = pickRepair(r.cid); if (n) { r.cid = n; save(true); route(); } } }))));
+    const f = checkStreak(), m = S.mission && BY_ID[S.mission.cid] ? S.mission : null;
+    const j = (n) => n + " jour" + (n > 1 ? "s" : "");
+    const nx = nextChallenge();
+    let eyebrow, title, text, actions = [];
+    const goBtn = nx ? h("a", { class: "btn go", href: "#defi-" + nx.id, html: I.play + "Faire le défi du jour" }) : null;
+    if (f.rescue && m) {
+      const c = BY_ID[m.cid];
+      eyebrow = "Mission de sauvetage";
+      title = "Sauve ta série de " + j(f.prev);
+      text = "Tu as manqué 2 jours : ta flamme va s'éteindre pour de bon. Réussis à nouveau « " + c.title + " » (section " + c.section.n + "), de mémoire, avant minuit. Demain, il sera trop tard : la série repartira de 0.";
+      actions = [h("a", { class: "btn go", href: "#defi-" + c.id, html: I.play + "Relever la mission" }),
+        m.started ? null : h("button", { class: "btn small ghost", type: "button", text: "Un autre défi", onclick: () => { const n = pickMission(m.cid); if (n) { m.cid = n; save(true); route(); } } })];
+    } else if (f.state === "lit") {
+      const next = f.n < 10 ? 10 : f.n < 20 ? 20 : null;
+      eyebrow = "Flamme allumée";
+      title = j(f.n) + " d'affilée" + (f.tier === "blaze" ? " : flamme déchaînée !" : f.tier === "hot" ? " : flamme ardente !" : "");
+      text = "Défi du jour réussi, ta flamme brûle jusqu'à minuit. Demain elle s'éteindra : un défi suffira à la rallumer." + (next ? " Encore " + j(next - f.n) + " pour une flamme " + (next === 10 ? "plus intense." : "déchaînée.") : "");
+    } else if (f.state === "frozen") {
+      eyebrow = "Flamme gelée";
+      title = "Dégèle ta série de " + j(f.n);
+      text = "Tu n'as pas réussi de défi hier : ta flamme est gelée, mais ta série tient encore. Réussis un défi aujourd'hui pour la dégeler. Sinon, demain, il faudra relever une mission de sauvetage.";
+      actions = [goBtn];
+    } else if (f.lost) {
+      eyebrow = "Série perdue";
+      title = "Ta série de " + j(f.lost) + " repart de 0";
+      text = "Trois jours sans défi : la flamme s'est éteinte. Pas grave, l'essentiel est de reprendre : réussis un défi aujourd'hui pour rallumer une nouvelle flamme.";
+      actions = [goBtn];
+    } else {
+      eyebrow = "Flamme du jour";
+      title = f.n ? j(f.n) + " d'affilée : rallume ta flamme" : "Allume ta première flamme";
+      text = f.n ? "Nouveau jour, flamme éteinte. Réussis un défi aujourd'hui pour la rallumer et faire grandir ta série." : "Réussis un défi aujourd'hui, puis reviens chaque jour : ta flamme grandit avec ta série (plus intense après 10 jours, déchaînée après 20).";
+      actions = [goBtn];
     }
-    const n = streak();
-    if (n > 0 && !S.days[todayKey()]) {
-      const nx = nextChallenge();
-      return h("div", { class: "panel mission warn" },
-        h("div", { class: "mission-ic", html: I.flame }),
-        h("div", { class: "mission-txt" },
-          h("div", { class: "eyebrow", text: "Ta série est en jeu" }),
-          h("h2", { text: n + " jour" + (n > 1 ? "s" : "") + " d'affilée : ne t'arrête pas !" }),
-          h("p", { class: "muted", text: "Un seul défi réussi, une case cochée ou une séance de concentration aujourd'hui suffit. Sinon, la série s'arrête à minuit et tu perds des XP." }),
-          h("div", { class: "row", style: "margin-top:4px" },
-            nx ? h("a", { class: "btn go", href: "#defi-" + nx.id, html: I.play + "Faire un défi" }) : null,
-            P.remind ? null : h("a", { class: "btn small ghost", href: "#parametres", html: I.bell + "Me le rappeler chaque jour" }))));
-    }
-    return null;
+    if (f.state !== "lit" && !f.rescue && !P.remind) actions.push(h("a", { class: "btn small ghost", href: "#parametres", html: I.bell + "Me le rappeler chaque jour" }));
+    const steps = [1, 10, 20].map((t) => h("span", { class: "fl-step" + (f.n >= t ? " on" : ""), text: t === 1 ? "Allumée" : t === 10 ? "10 j · ardente" : "20 j · déchaînée" }));
+    return h("div", { class: "panel flame-card", "data-flame": f.rescue && !f.doneToday ? "rescue" : f.state, "data-tier": f.tier },
+      h("div", { class: "flame-big", "aria-hidden": "true", html: FLAME_SVG + '<i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><span class="flame-n">' + f.n + "</span>" }),
+      h("div", { class: "mission-txt" },
+        h("div", { class: "eyebrow", text: eyebrow }),
+        h("h2", { text: title }),
+        h("p", { class: "muted", text: text }),
+        h("div", { class: "fl-steps" }, steps),
+        actions.filter(Boolean).length ? h("div", { class: "row", style: "margin-top:4px" }, actions) : null));
   }
 
   /* ---------- rappels ---------- */
@@ -480,13 +635,15 @@
   function reminderTick() {
     if (!P.remind || !notifOK() || Notification.permission !== "granted") return;
     const now = new Date(), [hh, mm] = String(P.remindAt || "19:00").split(":").map(Number), k = todayKey();
-    if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm || S.days[k] || S.notified === k) return;
+    if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm || dayDone(k) || S.notified === k) return;
     S.notified = k; save(true);
-    const n = streak();
+    const f = flameState(), n = f.n;
+    if (f.rescue) { notify("Mission de sauvetage", "2 jours manqués : relève la mission avant minuit pour garder ta série de " + n + " jours."); return; }
+    if (f.state === "frozen") { notify("Ta flamme est gelée", "Un défi aujourd'hui la dégèle et garde ta série de " + n + " jour" + (n > 1 ? "s" : "") + "."); return; }
     notify(n ? "Ta série de " + n + " jour" + (n > 1 ? "s" : "") + " t'attend" : "C'est l'heure de coder !", n ? "Un seul défi aujourd'hui suffit pour la garder." : "Un petit défi Python aujourd'hui ? Dix minutes suffisent.");
   }
   setInterval(reminderTick, 60000); setTimeout(reminderTick, 5000);
-  function siteUrl() { return /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.origin + location.pathname : "https://pythonnn.vercel.app/"; }
+  function siteUrl() { return /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.origin + location.pathname : "https://pythonnn-eight.vercel.app/"; }
   function downloadIcs() {
     const [hh, mm] = String(P.remindAt || "19:00").split(":"), d = new Date(), p2 = (x) => String(x).padStart(2, "0");
     const day = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate());
@@ -613,7 +770,7 @@
       permTxt,
       h("details", { class: "set-more" }, h("summary", { text: "Comment fonctionnent les rappels ?" }),
         h("p", { class: "muted", text: "Pythonnn n'a pas de serveur et ne connaît ni ton adresse e-mail ni ton téléphone : c'est ce qui protège ta vie privée. Les notifications sont donc envoyées par ton navigateur lui-même, quand Pythonnn est ouvert, même dans un autre onglet, ou installé comme application. Sur iPhone, elles demandent d'installer l'application. Pour un rappel garanti chaque jour, même téléphone verrouillé, ajoute l'événement à ton agenda." }),
-        h("p", { class: "muted", text: "La règle de la série : chaque jour où tu réussis un défi, coches une case ou termines une séance de concentration compte. Si tu rates un jour, la série s'arrête et tu perds 10 XP par jour manqué (30 au plus). Une mission de rattrapage te permet de les récupérer, et de sauver ta série si tu as manqué 2 jours ou moins." }))));
+        h("p", { class: "muted", text: "La règle de la flamme : chaque jour où tu réussis au moins un défi compte. 1 jour manqué : flamme gelée, un défi le lendemain la dégèle. 2 jours manqués : une mission de sauvetage (un ancien défi à refaire de mémoire) garde ta série. 3 jours manqués : la série repart de 0." }))));
 
     // Application
     const installBox = h("div", { id: "installBox", class: "install-box" });
@@ -625,7 +782,7 @@
     const file = h("input", { type: "file", accept: "application/json,.json", hidden: true, id: "importFile" });
     file.addEventListener("change", async () => {
       const f = file.files[0]; if (!f) return;
-      try { const d = JSON.parse(await f.text()); if (!d || typeof d.done !== "object") throw 0; S = Object.assign(EMPTY(), d); save(true); route(); toast("Progression importée."); }
+      try { const d = JSON.parse(await f.text()); if (!d || typeof d.done !== "object") throw 0; S = Object.assign(EMPTY(), d); S.resetAt = Date.now(); save(true); route(); toast("Progression importée."); }
       catch (e) { msg.textContent = "Ce fichier n'est pas une sauvegarde Pythonnn valide."; }
       file.value = "";
     });
@@ -643,7 +800,7 @@
         h("button", { class: "btn small", type: "button", text: "Exporter ma progression", onclick: exportData }),
         h("label", { class: "btn small", for: "importFile", text: "Importer" }), file)),
       setRow("Réglages", "Remet l'apparence, les sons et les rappels comme au premier jour.", armed("Réinitialiser les réglages", "Confirmer ?", () => { P = Object.assign({}, PDEF); savePrefs(); paintPlayer(); route(); toast("Réglages réinitialisés."); })),
-      setRow("Tout recommencer", "Efface les défis réussis, le code, le journal et la série. Irréversible.", armed("Tout recommencer", "Confirmer : tout effacer ?", () => { const name = S.name; S = EMPTY(); S.name = name; save(true); route(); toast("Progression remise à zéro."); })),
+      setRow("Tout recommencer", "Efface les défis réussis, le code, le journal et la série. Irréversible.", armed("Tout recommencer", "Confirmer : tout effacer ?", () => { const name = S.name; S = EMPTY(); S.name = name; S.resetAt = Date.now(); save(true); route(); toast("Progression remise à zéro."); })),
       msg));
     return v;
   }
@@ -692,7 +849,7 @@
     const v = h("section", { class: "view" });
     v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›", h("span", { text: "Phase " + phase.id + " · " + phase.name })));
     v.append(h("div", { class: "sec-head" },
-      h("div", { style: "flex:1;min-width:240px" }, h("div", { class: "row", style: "gap:8px" }, h("span", { class: "eyebrow", text: "Section " + s.n }), h("a", { class: "book-chip", href: LIVRE_PDF, target: "_blank", rel: "noopener", title: "Ouvrir le livre (PDF)", html: I.book + esc(bookLabel(s)) })), h("h1", { style: "margin-top:4px", text: s.title }), h("p", { class: "muted", style: "margin-top:6px", text: s.goal })),
+      h("div", { style: "flex:1;min-width:240px" }, h("div", { class: "row", style: "gap:8px" }, h("span", { class: "eyebrow", text: "Section " + s.n }), h("a", { class: "book-chip", href: LIVRE_PDF, target: "_blank", rel: "noopener", title: "Ouvrir le livre (PDF)", html: I.book + esc(bookLabel(s)) }), window.Podcast ? Podcast.chip(s.n) : null), h("h1", { style: "margin-top:4px", text: s.title }), h("p", { class: "muted", style: "margin-top:6px", text: s.goal })),
       h("div", null, h("div", { class: "muted", style: "font-size:0.8667rem;margin-bottom:6px", text: cnt + " / " + tot + " défis réussis" }), h("div", { class: "bar" }, h("i", { style: "width:" + (cnt / tot * 100) + "%" })))));
 
     const lesson = h("div", { class: "panel lesson" },
@@ -740,13 +897,80 @@
     return v;
   }
 
+  /* ---------- avant le défi : notions, leçon, livre ; après l'énoncé : noms exigés et sortie attendue ---------- */
+  const bookHref = (page) => LIVRE_PDF + (page ? "#page=" + page : "");
+  function prereqBox(c) {
+    const x = EXTRA[c.id]; if (!x) return null;
+    const s = c.section, ref = x.ref || {};
+    const links = h("div", { class: "pre-links" },
+      h("a", { class: "pre-link", href: "#section-" + s.id, html: I.path + "<span>Revoir la leçon · <b>Section " + s.n + "</b></span>" }),
+      h("a", { class: "pre-link", href: bookHref(ref.page), target: "_blank", rel: "noopener", title: "Ouvrir le livre à la bonne page", html: I.book + "<span>Livre · <b>" + esc(ref.chap || s.book) + "</b>" + (ref.label ? " · " + esc(ref.label) : "") + (ref.page ? " (p. " + ref.page + ")" : "") + "</span>" }));
+    const chips = (x.notions || []).map((n) => n.page
+      ? h("a", { class: "notion", href: bookHref(n.page), target: "_blank", rel: "noopener", title: "Livre, " + (n.num ? "§ " + n.num + ", " : "") + "page " + n.page, html: I.check + "<span>" + esc(n.label) + "</span><small>p. " + n.page + "</small>" })
+      : h("span", { class: "notion", html: I.check + "<span>" + esc(n.label) + "</span>" }));
+    return h("div", { class: "prereq" },
+      h("div", { class: "eyebrow", text: "Avant de commencer · notions à maîtriser" }),
+      chips.length ? h("div", { class: "notions" }, chips) : null,
+      links);
+  }
+  function requiredBox(c) {
+    const x = EXTRA[c.id]; if (!x || !x.required || !x.required.length) return null;
+    const li = x.required.map((r) => {
+      if (r.kind === "fonction") return "<li>la fonction <code>" + esc(r.sig) + "</code></li>";
+      let t = "<li>la classe <code>" + esc(r.sig) + "</code>" + (r.bases ? " qui hérite de <code>" + esc(r.bases) + "</code>" : "");
+      const more = [];
+      if (r.methods && r.methods.length) more.push("méthodes " + r.methods.map((m) => "<code>" + esc(m) + "</code>").join(", "));
+      if (r.attrs && r.attrs.length) more.push("attributs " + r.attrs.map((m) => "<code>" + esc(m) + "</code>").join(", "));
+      return t + (more.length ? " : " + more.join(" ; ") : "") + "</li>";
+    }).join("");
+    return h("div", { class: "required" },
+      h("div", { class: "eyebrow", text: "Noms exigés par la correction" }),
+      h("p", { class: "muted", text: "Écris tout le code toi-même, mais garde exactement ces noms : la vérification automatique les appelle." }),
+      h("ul", { html: li }));
+  }
+  function sampleBox(c) {
+    const x = EXTRA[c.id], ex = x && x.example; if (!ex) return null;
+    const pre = h("pre", { class: "code sample" });
+    let note;
+    if (ex.kind === "io") {
+      pre.innerHTML = ex.segs.map(([k, v]) => k === "p" ? '<span class="sp">' + esc(v) + "</span>" : k === "i" ? '<span class="si">' + esc(v) + "</span>\n" : '<span class="so">' + esc(v) + "</span>").join("").replace(/\n$/, "");
+      note = h("div", { class: "sample-note" },
+        h("p", { class: "muted", html: ex.inputs.length ? "Saisies tapées : " + ex.inputs.map((i) => '<code class="si">' + esc(i) + "</code>").join(" ") + ". En vert, ce que ton programme affiche." : "Ce programme ne demande aucune saisie. En vert, ce qu'il affiche." }),
+        ex.expect.length ? h("p", { class: "muted", html: "La correction vérifie que ta sortie contient <b>exactement</b> " + (ex.expect.length > 1 ? "ces lignes" : "cette ligne") + " (majuscules et espaces en trop tolérés) :" }) : null,
+        ex.expect.length ? h("ul", { class: "expect-lines", html: ex.expect.map((e) => "<li><code>" + esc(e) + "</code></li>").join("") }) : null);
+    } else {
+      const repl = (code) => code.split("\n").map((l) => '<span class="sp">' + (/^\s/.test(l) ? "... " : ">>> ") + "</span>" + highlight(l)).join("\n");
+      const parts = [];
+      ex.rows.forEach((r, i) => {
+        let t = "";
+        if (r.setup) {
+          const lines = r.setup.split("\n").length;
+          const same = i > 0 && ex.rows[i - 1].setup === r.setup;
+          if (same) t += '<span class="sc"># (même préparation que ci-dessus)</span>\n';
+          else if (lines <= 4 && r.setup.length < 260) t += repl(r.setup) + "\n";
+          else t += '<span class="sc"># préparation du test (' + lines + " lignes), visible dans les résultats de la vérification</span>\n";
+        }
+        t += repl(r.call) + "\n";
+        if (r.printed) t += '<span class="so">' + esc(r.printed.replace(/\n$/, "")) + "</span>\n";
+        t += r.raises ? '<span class="se">' + esc(r.raises) + "</span>" : '<span class="so">' + esc(r.result) + "</span>";
+        parts.push(t);
+      });
+      pre.innerHTML = parts.join("\n\n");
+      note = h("div", { class: "sample-note" }, h("p", { class: "muted", text: "Après « >>> », l'appel fait par la correction ; en vert, le résultat exact que ta fonction doit renvoyer (en rouge, l'erreur qu'elle doit lever)." }));
+    }
+    return h("div", { class: "sample-box" },
+      h("div", { class: "eyebrow", text: ex.kind === "io" ? "Sortie attendue · exemple exact" : "Résultats attendus · exemples exacts" }),
+      pre, note);
+  }
+
   /* ---------- défi ---------- */
   function viewChallenge(c) {
     if (!challengeUnlocked(c)) { toast("Ce défi est encore verrouillé."); return sectionUnlocked(c.section) ? viewSection(c.section) : viewPath(); }
     PyRunner.warmup();
     const s = c.section, isIO = c.test.kind === "io";
-    const repairing = !!(S.repair && S.repair.cid === c.id);
-    if (repairing && !S.repair.started) { S.repair.started = true; S.repair.backup = S.code[c.id]; S.repair.tries = 0; S.code[c.id] = c.starter; save(true); }
+    checkStreak();
+    const repairing = !!(S.mission && S.mission.cid === c.id);
+    if (repairing && !S.mission.started) { S.mission.started = true; S.mission.backup = S.code[c.id]; S.mission.tries = 0; S.code[c.id] = START(c); save(true); }
     const v = h("section", { class: "view" });
     v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›", h("a", { href: "#section-" + s.id, text: "Section " + s.n + " · " + s.title }), "›", h("span", { text: c.title })));
 
@@ -760,7 +984,7 @@
       hintBtn.hidden = n >= c.hints.length;
       hintBtn.lastChild.textContent = n ? "Indice suivant" : "Un indice ?";
       solBox.replaceChildren();
-      if (repairing ? (S.repair && S.repair.tries >= 3) : (isDone(c.id) || tries() >= 3)) {
+      if (repairing ? (S.mission && S.mission.tries >= 3) : (isDone(c.id) || tries() >= 3)) {
         const pre = h("pre", { class: "code", html: highlight(c.solution), hidden: true });
         const b = h("button", { class: "btn small ghost", type: "button", text: isDone(c.id) && !repairing ? "Voir une solution possible" : "Bloqué ? Voir une solution" });
         b.addEventListener("click", () => { pre.hidden = !pre.hidden; b.textContent = pre.hidden ? "Voir une solution" : "Cacher la solution"; });
@@ -773,12 +997,15 @@
     const results = h("div", { "aria-live": "polite" });
     const side = h("div", { class: "chal-side" },
       repairing ? h("div", { class: "panel mission compact" }, h("div", { class: "mission-ic", html: I.flame }), h("div", { class: "mission-txt" },
-        h("b", { text: "Mission de rattrapage" }),
-        h("p", { class: "muted", text: "Réécris ce défi de mémoire, sans regarder ton ancienne solution. Réussis-le pour récupérer tes " + S.repair.xp + " XP" + (holesSince(S.repair.from).length && holesSince(S.repair.from).length <= 2 ? " et sauver ta série." : ".") }))) : null,
+        h("b", { text: "Mission de sauvetage" }),
+        h("p", { class: "muted", text: "Réécris ce défi de mémoire, sans regarder ton ancienne solution. Réussis-le aujourd'hui pour sauver ta série de " + S.mission.prev + " jour" + (S.mission.prev > 1 ? "s" : "") + "." }))) : null,
       h("div", { class: "panel" },
         h("div", { class: "row" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), h("span", { class: "muted", style: "font-size:0.8667rem", text: "+" + XP[c.type] + " XP" }), h("div", { class: "spacer" }), isDone(c.id) ? h("span", { class: "pill win", text: "Réussi" }) : null),
         h("h1", { style: "margin:10px 0 12px;font-size:1.6rem", text: c.title }),
+        prereqBox(c),
         h("div", { class: "prompt md", html: md(c.prompt) }),
+        requiredBox(c),
+        sampleBox(c),
         h("div", { class: "row", style: "margin-top:16px" }, hintBtn),
         h("div", { style: "margin-top:10px;display:flex;flex-direction:column;gap:10px" }, hintsBox, solBox)),
       results);
@@ -786,7 +1013,7 @@
 
     // Éditeur
     const host = h("div", { class: "editor-host" });
-    const initial = S.code[c.id] != null ? S.code[c.id] : c.starter;
+    const initial = S.code[c.id] != null && S.code[c.id] !== c.starter ? S.code[c.id] : START(c); // l'ancien code de départ jamais modifié est remplacé
     let editor = null, fallback = null;
     const getCode = () => (editor ? editor.getValue() : fallback.value);
     const setCode = (t) => (editor ? editor.setValue(t) : (fallback.value = t));
@@ -803,6 +1030,7 @@
       h("div", { class: "editor-actions" }, runBtn, checkBtn, h("span", { class: "kbd", text: "Ctrl + Entrée pour vérifier" }), h("div", { class: "spacer" }), resetBtn),
       consoleEl);
     v.append(h("div", { class: "chal-layout" }, side, editorPanel));
+    fire("challenge", { c, panel: editorPanel, actions: editorPanel.querySelector(".editor-actions"), getCode: () => getCode() });
 
     const offEngine = PyRunner.onState((st) => {
       const e = $("#engine2", editorPanel); if (!e) return;
@@ -864,7 +1092,7 @@
       runBtn.disabled = checkBtn.disabled = false; checkBtn.lastChild.textContent = "Vérifier";
       showOutput(r.stdout, r.error && r.stage !== "forbid" ? r.error.type + (r.error.line ? " (ligne " + r.error.line + ")" : "") + " : " + r.error.message : "");
       if (r.ok) return success(r);
-      if (r.stage !== "internal") { S.tries[c.id] = tries() + 1; if (repairing && S.repair) S.repair.tries = (S.repair.tries || 0) + 1; save(); renderHints(); Sfx.play("error"); }
+      if (r.stage !== "internal") { S.tries[c.id] = tries() + 1; if (repairing && S.mission) S.mission.tries = (S.mission.tries || 0) + 1; save(); renderHints(); Sfx.play("error"); }
       const box = r.error ? errorBox(r.error, r.stage === "forbid" ? "Règle du défi non respectée" : r.stage === "timeout" ? "Temps dépassé" : "Erreur") : null;
       if (r.error) markErr(r.error.line);
       const passed = (r.tests || []).filter((t) => t.ok).length, total = (r.tests || []).length;
@@ -890,14 +1118,15 @@
       results.replaceChildren(h("div", { class: "verdict ok" },
         h("div", { class: "head", html: I.check + "Tous les tests sont réussis" }),
         h("div", { class: "tests" }, (r.tests || []).map(testRow))));
-      if (S.repair && S.repair.cid === c.id && S.repair.started) {
-        bumpDay("a"); const res = completeRepair();
+      const isMission = !!(S.mission && S.mission.cid === c.id && S.mission.started && flameState().rescue);
+      const fl = flameOnSuccess(isMission);
+      if (isMission) {
         renderTop("parcours"); renderHints(); Sfx.play("unlock"); confetti(2);
         modal((close) => [
-          h("div", { class: "eyebrow", text: "Mission de rattrapage réussie" }),
-          h("div", { class: "big", text: "+" + res.xp + " XP" }),
-          h("h2", { text: res.saved ? "Ta série est sauvée !" : "XP récupérés !" }),
-          h("p", { class: "muted", text: res.saved ? "Les jours manqués sont comblés : tu en es à " + streak() + " jours d'affilée. Continue demain !" : "Ta nouvelle série commence aujourd'hui. Reviens demain pour la faire grandir." }),
+          h("div", { class: "eyebrow", text: "Mission de sauvetage réussie" }),
+          h("div", { class: "flame-modal", "data-flame": "lit", "data-tier": fl.after.tier, html: FLAME_SVG }),
+          h("h2", { text: "Ta série est sauvée !" }),
+          h("p", { class: "muted", text: "Les 2 jours manqués sont pardonnés : tu en es à " + fl.after.n + " jours d'affilée. Reviens demain pour la faire grandir." }),
           h("div", { class: "actions" },
             h("a", { class: "btn ghost", href: "#accueil", onclick: close, text: "Accueil" }),
             nextChallenge() ? h("a", { class: "btn go", href: "#defi-" + nextChallenge().id, onclick: close, text: "Reprendre le parcours" }) : null),
@@ -916,6 +1145,7 @@
         h("div", { class: "big", text: first ? "+" + XP[c.type] + " XP" : "Bien joué" }),
         levelUp ? h("div", { class: "pill win", style: "align-self:center", text: "Niveau " + level().n + " · " + level().title }) : null,
         h("h2", { text: unlockedSection ? "Section " + nxt.section.n + " débloquée !" : first ? "Défi réussi !" : "Toujours correct !" }),
+        fl.relit ? h("div", { class: "flame-line", "data-flame": "lit", "data-tier": fl.after.tier, html: FLAME_SVG + "<span>" + (fl.thawed ? "Flamme dégelée" : "Flamme rallumée") + " : " + fl.after.n + " jour" + (fl.after.n > 1 ? "s" : "") + " d'affilée" + (fl.after.n === 10 ? ", elle devient ardente !" : fl.after.n === 20 ? ", elle se déchaîne !" : "") + "</span>" }) : null,
         h("p", { class: "muted", text: unlockedSection ? "Tu as terminé « " + s.title + " ». Pense à faire le projet dans VS Code" + (P.git === "off" ? "." : " et, si tu veux, à le publier sur GitHub.") : nxt ? "Prochain défi : " + nxt.title : "Tu as terminé tout le parcours. Bravo !" }),
         h("div", { class: "actions" },
           h("button", { class: "btn ghost", type: "button", text: "Rester ici", onclick: close }),
@@ -925,7 +1155,7 @@
     runBtn.addEventListener("click", run);
     checkBtn.addEventListener("click", check);
     resetBtn.addEventListener("click", () => {
-      if (resetBtn.dataset.armed) { setCode(c.starter); S.code[c.id] = c.starter; save(); resetBtn.textContent = "Réinitialiser"; delete resetBtn.dataset.armed; return; }
+      if (resetBtn.dataset.armed) { setCode(START(c)); S.code[c.id] = START(c); save(); resetBtn.textContent = "Réinitialiser"; delete resetBtn.dataset.armed; return; }
       resetBtn.dataset.armed = "1"; resetBtn.textContent = "Confirmer ?";
       setTimeout(() => { if (resetBtn.isConnected) { delete resetBtn.dataset.armed; resetBtn.textContent = "Réinitialiser"; } }, 3000);
     });
@@ -987,7 +1217,7 @@
         const s = SECTIONS.find((x) => x.id === e.sid);
         const del = h("button", { class: "linkbtn", type: "button", text: "Supprimer" });
         del.addEventListener("click", () => {
-          if (del.dataset.armed) { S.journal = S.journal.filter((x) => x !== e); save(); renderList(); return; }
+          if (del.dataset.armed) { (S.jdel = S.jdel || {})[e.id] = 1; S.journal = S.journal.filter((x) => x !== e); save(); renderList(); return; }
           del.dataset.armed = "1"; del.textContent = "Confirmer ?"; del.style.color = "var(--err)";
           setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = "Supprimer"; del.style.color = ""; } }, 3000);
         });
@@ -1043,9 +1273,17 @@
     const published = SECTIONS.filter((s) => S.vs[s.id + "-git"]).length;
     const cards = h("div", { class: "git-levels", role: "radiogroup", "aria-label": "Ma méthode pour publier" });
     const body = h("div", { class: "git-body" });
+    const why = h("div", { class: "panel git-why" });
+    const whyList = '<li><b>Git</b> garde l\'historique de ton code : tu peux revenir en arrière à tout moment.</li><li><b>GitHub</b> l\'héberge en ligne : un lien à partager, une vitrine de ton travail.</li><li>Les trois méthodes publient au même endroit : commence simple, le résultat est le même.</li>';
     function paint() {
       cards.querySelectorAll(".git-level").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.id === P.git)));
       body.replaceChildren(...gitGuide(P.git));
+      // Le compteur n'a de sens que si une méthode est choisie : il est masqué avec « Git attendra ».
+      why.replaceChildren(
+        P.git === "off" ? null : h("div", { class: "git-count" },
+          h("div", { class: "git-stat" }, h("b", { text: published + " / " + NB_SECTIONS }), h("span", { class: "muted", text: "sections publiées" })),
+          h("p", { class: "git-count-help", html: "<b>Comment le faire avancer ?</b> Quand tu as publié le travail d'une section sur GitHub, ouvre cette section (onglet <a href=\"#parcours\">Parcours</a>) et coche <b>« Je l'ai publié sur GitHub »</b> dans l'encadré <b>« À faire dans VS Code »</b>. Le site ne peut pas voir ton compte GitHub : c'est cette case qui compte une section publiée." })),
+        h("ul", { class: "steps", style: "list-style:disc;margin:0", html: whyList }));
     }
     GIT_LEVELS.forEach((g, i) => cards.append(h("button", { class: "git-level", type: "button", role: "radio", "data-id": g.id, onclick: () => { P.git = g.id; savePrefs(); Sfx.play("tap"); paint(); } },
       h("span", { class: "git-n", text: g.id === "off" ? "–" : String(i + 1) }), h("b", { text: g.title }), h("span", { class: "git-tag", text: g.tag }), h("span", { class: "muted", text: g.desc }))));
@@ -1053,9 +1291,7 @@
     return h("section", { class: "view" },
       h("div", null, h("div", { class: "eyebrow", text: "Git & GitHub · facultatif mais précieux" }), h("h1", { style: "margin-top:6px", text: "Montre ton code au monde" }),
         h("p", { class: "muted", style: "max-width:68ch;margin-top:6px", text: "Tu peux suivre tout le parcours sans Git. Mais publier tes projets sur GitHub, c'est ce qui transforme des exercices en portfolio : recruteurs, écoles et clients regardent ton profil GitHub avant ton CV. Choisis la méthode qui te correspond aujourd'hui, tu pourras monter d'un cran plus tard." })),
-      h("div", { class: "panel git-why" },
-        h("div", { class: "git-stat" }, h("b", { text: published + " / " + NB_SECTIONS }), h("span", { class: "muted", text: "sections publiées" })),
-        h("ul", { class: "steps", style: "list-style:disc;margin:0", html: "<li><b>Git</b> garde l'historique de ton code : tu peux revenir en arrière à tout moment.</li><li><b>GitHub</b> l'héberge en ligne : un lien à partager, une vitrine de ton travail.</li><li>Les trois méthodes publient au même endroit : commence simple, le résultat est le même.</li>" })),
+      why,
       h("div", null, h("div", { class: "eyebrow", style: "margin-bottom:10px", text: "Ma méthode" }), cards),
       body);
   }
@@ -1279,7 +1515,18 @@
       ];
     });
   }
+  Object.defineProperty(PN, "S", { get: () => S, configurable: true });
+  Object.defineProperty(PN, "P", { get: () => P, configurable: true });
+  Object.assign(PN, {
+    EMPTY, PDEF,
+    setS(n) { S = Object.assign(EMPTY(), n); save(true, true); },
+    setP(n) { P = Object.assign({}, PDEF, n); try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); },
+    save, route, renderTop, h, $, esc, md, highlight, toast, modal, confetti, Sfx, I, ALL, BY_ID, SECTIONS, isDone, todayKey,
+    setCleanup(f) { cleanup = f; },
+  });
+  fire("ready");
   route();
+  BOOTED = true;
   if (!S.name && !localStorage.getItem(KEY + ":vu")) { try { localStorage.setItem(KEY + ":vu", "1"); } catch (e) {} onboarding(); }
   // Précharge Python en arrière-plan après l'affichage.
   setTimeout(() => PyRunner.warmup(), 1500);

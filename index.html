@@ -10,16 +10,16 @@
   <meta property="og:site_name" content="Pythonnn">
   <meta property="og:title" content="Pythonnn · Apprendre Python en codant">
   <meta property="og:description" content="Apprends Python gratuitement, des premières lignes aux projets professionnels : leçons, défis corrigés automatiquement dans ton navigateur, et le livre « Maîtriser Python » en PDF.">
-  <meta property="og:image" content="https://pythonnn.vercel.app/img/apercu.jpg">
+  <meta property="og:image" content="https://pythonnn-eight.vercel.app/img/apercu.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Pythonnn, apprendre Python en codant">
-  <meta property="og:url" content="https://pythonnn.vercel.app/">
+  <meta property="og:url" content="https://pythonnn-eight.vercel.app/">
   <meta property="og:locale" content="fr_FR">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Pythonnn · Apprendre Python en codant">
   <meta name="twitter:description" content="Leçons, défis corrigés automatiquement et le livre gratuit « Maîtriser Python ».">
-  <meta name="twitter:image" content="https://pythonnn.vercel.app/img/apercu.jpg">
+  <meta name="twitter:image" content="https://pythonnn-eight.vercel.app/img/apercu.jpg">
   <meta name="theme-color" content="#0a101b">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
@@ -34,6 +34,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/podcast.css">
+  <link rel="stylesheet" href="css/comptes.css">
 </head>
 <body>
   <a class="skip" href="#accueil" onclick="event.preventDefault();document.getElementById('app').focus()">Aller au contenu</a>
@@ -46,14 +48,14 @@
       <nav class="nav" id="nav" aria-label="Navigation principale"></nav>
       <div class="top-stats">
         <span class="engine" id="engine" title="État du moteur Python"><span>Python</span></span>
-        <span class="chip streak" id="chipStreak" title="Jours d'affilée"></span>
+        <a class="chip streak" id="chipStreak" href="#accueil" title="Jours d'affilée"></a>
         <span class="chip xp" id="chipXp" title="Points d'expérience"></span>
       </div>
     </div>
   </header>
 
   <main class="wrap" id="app" tabindex="-1"></main>
-  <footer class="foot wrap"><span>Pythonnn · ton code tourne dans ton navigateur, tes progrès restent sur ton appareil.</span><nav class="foot-links" aria-label="Informations"><a href="#apropos">À propos et FAQ</a><a href="livre/Maitriser-Python.pdf" download="Maitriser-Python.pdf">Le livre (PDF)</a><a href="#mentions">Mentions légales et confidentialité</a></nav><!-- Pythonnn · une création de DZ. Don'N --></footer>
+  <footer class="foot wrap"><span>Pythonnn · ton code tourne dans ton navigateur, tes progrès restent sur ton appareil, ou dans ton compte si tu en crées un.</span><nav class="foot-links" aria-label="Informations"><a href="#apropos">À propos et FAQ</a><a href="livre/Maitriser-Python.pdf" download="Maitriser-Python.pdf">Le livre (PDF)</a><a href="#podcast">Le podcast</a><a href="#mentions">Mentions légales et confidentialité</a></nav><!-- Pythonnn · une création de DZ. Don'N --></footer>
 
   <div class="player" id="player" hidden></div>
   <input type="file" id="musicInput" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" multiple hidden>
@@ -67,8 +69,13 @@
   <script src="js/data/sections-2.js"></script>
   <script src="js/data/sections-3.js"></script>
   <script src="js/data/sections-4.js"></script>
+  <script src="js/data/extra.js"></script>
   <script src="js/runner.js"></script>
   <script src="js/music.js"></script>
+  <script src="js/podcast.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="js/data/duels.js"></script>
+  <script src="js/comptes.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

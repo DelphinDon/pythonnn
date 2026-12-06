@@ -13,18 +13,25 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
   - sections 16 à 23 = les **8 grands projets** : GitPulse (outil CLI publié sur PyPI), l'Observatoire (journalisme de données), Neon Escape (jeu Pygame avec IA A\*), PyBot (bot Discord), HabitAPI (API REST), Sentimètre (apprentissage automatique), PyApprendre (site Flask avec API et tuteur IA) et **votre propre portfolio**, construit de A à Z et mis en ligne avec GitHub Actions.
 - **Python dans le navigateur** grâce à [Pyodide](https://pyodide.org) : rien à installer pour commencer.
 - **Correction automatique** : chaque défi a des tests. En cas d'erreur, le site explique le problème en français (ligne, type d'erreur, conseil) et tu recommences jusqu'à ce que ce soit juste.
+- **Avant chaque défi** : les notions à maîtriser (avec la page du livre), un lien vers la leçon de la section et vers le passage exact du livre.
+- **Sortie attendue exacte** pour chaque exercice, mini-projet et projet : une exécution d'exemple (saisies et affichage) ou les appels de fonction et leurs résultats, obtenus en exécutant la solution.
+- **Sans code de départ** : l'éditeur ne contient que le contexte (données fournies, code à corriger) et les noms exigés par la correction automatique ; on écrit tout le reste soi-même. Le livre garde ses codes de départ, avec les mêmes noms et les mêmes sorties.
 - **Indices progressifs**, et une solution consultable après 3 essais.
 - **Parcours à débloquer**, XP, niveaux et série de jours d'affilée.
-- **Série et mission de rattrapage** : rater un jour arrête la série et retire quelques XP ; réussir à nouveau, de mémoire, un défi déjà fait les rend (et sauve la série si 2 jours ou moins ont été manqués).
+- **La flamme de série** : éteinte chaque nouveau jour, elle se rallume au premier défi réussi (chiffre toujours visible) ; plus intense après 10 jours, déchaînée après 20. 1 jour manqué : flamme gelée. 2 jours : mission de sauvetage (un ancien défi tiré au hasard, à refaire de mémoire). 3 jours : la série repart de 0.
 - **Rappels quotidiens** : notification du navigateur à l'heure choisie, ou événement quotidien à ajouter à son agenda (.ics).
 - **Paramètres** : thème clair, sombre ou automatique, taille du texte, animations, image de fond, taille du code et retour à la ligne, sons, lecteur de musique, méthode Git, rappels, sauvegarde et import de la progression.
 - **Effets sonores** : réussite, erreur, section débloquée, niveau suivant (désactivables).
 - **Application installable** sur ordinateur, Android et iPhone, utilisable hors ligne une fois chargée.
-- **Tableau de bord** avec grille de régularité.
+- **Tableau de bord** avec la courbe « Régularité » (30 ou 90 jours, survol pour le détail, tableau des données).
 - **Journal d'apprentissage** pour noter difficultés et victoires.
+- **Comptes (facultatifs)** : prénom, nom, email et mot de passe ; la progression (défis, code, journal, flamme, réglages) est synchronisée sur tous les appareils et fusionnée proprement avec celle déjà présente. Le site reste entièrement utilisable sans compte.
+- **Défis entre joueurs** : 15 problèmes préparés (3 niveaux), chacun joue sa partie quand il veut comme aux échecs par correspondance, chrono mesuré par le serveur, pénalité par essai raté, classement Elo, invitation par lien et revanche ; on découvre le code de l'adversaire à la fin.
+- **GitHub et VS Code** : un clic envoie le code d'un défi (ou de tous) dans son dépôt GitHub public, et « VS Code » l'ouvre directement dans vscode.dev.
 - **Git & GitHub, facultatif et adapté à chacun** : trois méthodes au choix (dans le navigateur, GitHub Desktop, terminal), et dans chaque section les étapes de la méthode choisie.
 - **Ma musique de travail** : chacun ajoute ses propres morceaux depuis son ordinateur ou son téléphone (gardés dans le navigateur), avec un minuteur de concentration. Le lecteur se réduit en une petite bulle et se rouvre d'un geste.
 - **Le livre à télécharger** (PDF), directement depuis la page d'accueil.
+- **« Maîtriser Python, le podcast »** : la version audio du livre, un épisode par chapitre (24 épisodes, environ 2 h 45). L'épisode N = le chapitre N = la section N. Lecteur qui continue pendant la navigation, reprise là où on s'était arrêté, vitesse de lecture (0,8× à 2×), enchaînement automatique, commandes sur l'écran verrouillé et dans le casque, et épisodes à garder sur l'appareil pour les écouter hors ligne. Textes adaptés à l'oral (le code est expliqué, pas dicté), voix de synthèse française.
 - **Pages « À propos et FAQ » et « Mentions légales et confidentialité »**, et un bel aperçu quand on partage le lien (réseaux sociaux, messageries).
 - **Accessible** : navigation au clavier, lien « Aller au contenu », contrastes vérifiés, mise en page testée sur téléphone.
 - **Image de fond** « constellation de code » et un petit secret caché quelque part dans le site…
@@ -33,7 +40,7 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 
 ## Comment ça marche
 
-- Les progrès, le code et la musique sont enregistrés **dans le navigateur de chaque visiteur** (localStorage et IndexedDB). Chaque ami qui ouvre le site a donc sa propre progression, sans compte ni serveur.
+- Les progrès, le code et la musique sont enregistrés **dans le navigateur de chaque visiteur** (localStorage et IndexedDB). Chaque ami qui ouvre le site a donc sa propre progression, sans compte ni serveur. Avec un compte (facultatif, base Supabase en Europe), elle est aussi gardée en ligne et synchronisée entre ses appareils.
 - Le bouton « Exporter ma progression » (Paramètres, roue dentée en haut) permet de sauvegarder ou de changer d'appareil.
 - Python (environ 10 Mo) est téléchargé au premier défi, puis mis en cache par le navigateur.
 
@@ -49,22 +56,29 @@ pythonnn/
 ├── img/fond.svg            # l'image de fond
 ├── img/apercu.jpg          # l'image d'aperçu du lien partagé
 ├── livre/                  # le livre en PDF (téléchargeable depuis l'accueil)
+├── audio/                  # le podcast : episode-00.mp3 à episode-23.mp3 (MP3 mono 48 kbit/s, 2 à 4 Mo chacun)
 ├── vercel.json             # réglages d'hébergement (cache)
 ├── css/style.css           # le design (thème sombre)
+├── css/podcast.css         # le design de la page Podcast et de son lecteur
+├── css/comptes.css         # le design des comptes et des défis entre joueurs
 └── js/
     ├── app.js              # l'application : vues, progression, journal, musique
     ├── runner.js           # lance Python en arrière-plan (avec délai max)
     ├── py-worker.js        # charge Pyodide dans un Web Worker
     ├── harness.py          # le correcteur : exécute le code et les tests
     ├── music.js            # le lecteur de musique (IndexedDB)
+    ├── podcast.js          # le podcast : liste des épisodes, lecteur, hors ligne
+    ├── comptes.js          # comptes Supabase, synchronisation, défis entre joueurs, GitHub
     └── data/
         ├── sections-1.js   # sections 1 à 10 (chapitres 1 à 10)
         ├── sections-2.js   # sections 11 à 15 (chapitres 11 à 15)
         ├── sections-3.js   # sections 16 à 19 (projets 1 à 4)
-        └── sections-4.js   # sections 20 à 23 (projets 5 à 8)
+        ├── sections-4.js   # sections 20 à 23 (projets 5 à 8)
+        ├── duels.js        # les 15 problèmes des défis entre joueurs
+        └── extra.js        # généré : code de départ du site, sorties attendues, notions, pages du livre
 ```
 
-Pour ajouter ou modifier un défi, il suffit d'éditer `js/data/sections-*.js` : chaque défi contient un énoncé, un code de départ, des indices, une solution et des tests.
+Pour ajouter ou modifier un défi, édite `js/data/sections-*.js` : chaque défi contient un énoncé, un code de départ (celui du livre), des indices, une solution et des tests. Puis régénère `js/data/extra.js` avec le script `outils/gen_extra.py` (livré à côté du site, pas dans le site).
 
 ## Tester sur ton ordinateur
 
@@ -106,11 +120,13 @@ git push -u origin main
 2. Clique sur **Add New… → Project**.
 3. Dans la liste de tes dépôts GitHub, trouve `pythonnn` et clique sur **Import** (si tu ne le vois pas, clique sur *Adjust GitHub App Permissions* pour autoriser Vercel à le voir).
 4. Laisse **Framework Preset** sur **Other**. Ne change ni la commande de build ni le dossier de sortie.
-5. Clique sur **Deploy**. Après quelques secondes, Vercel te donne une adresse comme `https://pythonnn.vercel.app`. 🎉
+5. Clique sur **Deploy**. Après quelques secondes, Vercel te donne une adresse comme `https://pythonnn-eight.vercel.app`. 🎉
 
 Envoie ce lien à tes amis : chacun aura sa propre progression.
 
 ### Mettre à jour le site
+
+Avec le téléversement par glisser-déposer, GitHub accepte au plus 100 fichiers et 25 Mo par fichier à la fois : les épisodes du podcast font chacun moins de 5 Mo. Si le navigateur peine avec tout le dossier d'un coup, envoie d'abord le dossier `audio`, puis le reste.
 
 Chaque fois que tu modifies un fichier sur GitHub (avec `git push` ou en ligne), Vercel remet le site à jour tout seul en moins d'une minute.
 
