@@ -422,14 +422,14 @@
       ]),
       bloc("Compte Pythonnn (facultatif)", [
         "Le compte sert uniquement à <b>retrouver ta progression sur tous tes appareils</b> et à jouer aux défis entre joueurs. Le site reste entièrement utilisable sans compte.",
-        "Données enregistrées : ton <b>prénom</b>, ton <b>nom</b>, ton <b>adresse email</b> et ton <b>mot de passe</b> (stocké uniquement sous forme chiffrée, illisible, même pour l'éditeur), ainsi qu'une copie de ta progression, de ton code, de ton journal et de tes réglages.",
-        "Ce qui est visible par les autres membres connectés : ton <b>pseudo</b> (par défaut « Prénom N. », modifiable), ton classement et tes résultats aux défis. Ton code d'un défi est montré à ton adversaire seulement une fois le défi terminé. Ton nom complet et ton email ne sont jamais montrés.",
+        "Données enregistrées : ton <b>prénom</b>, ton <b>nom</b>, ton <b>pseudo</b>, ton <b>adresse email</b>, ton <b>mot de passe</b> (stocké uniquement sous forme chiffrée, illisible, même pour l'éditeur), ta <b>photo de profil</b> si tu en ajoutes une (facultative, recadrée et réduite à 256 × 256 pixels dans ton navigateur), ainsi qu'une copie de ta progression, de ton code, de ton journal et de tes réglages.",
+        "Ce qui est visible par les autres membres connectés : ton <b>pseudo</b> (choisi à l'inscription, unique et modifiable), ta photo de profil si tu en as mis une, ton classement et tes résultats aux défis. Ton code d'un défi est montré à ton adversaire seulement une fois le défi terminé. Ton nom complet et ton email ne sont jamais montrés.",
         "Ces données sont hébergées par <b>Supabase</b> (Supabase Inc.), sur des serveurs situés dans l'Union européenne (Irlande). Les emails du compte (confirmation de l'adresse, mot de passe oublié) sont envoyés par <b>Brevo</b> (Sendinblue SAS, France), qui reçoit seulement ton adresse email pour cet envoi. Ces données servent seulement au fonctionnement du compte : aucune publicité, aucune revente, aucun partage.",
         "Base légale : l'exécution du service que tu demandes en créant ton compte. Durée : tant que ton compte existe. Tu peux <b>supprimer ton compte et toutes ses données</b> à tout moment depuis la page Compte : la suppression est immédiate et définitive.",
         "Tes droits (RGPD) : accès, rectification, effacement, portabilité (bouton « Exporter » dans les Paramètres). Tu peux aussi adresser une réclamation à la CNIL (cnil.fr).",
       ]),
       bloc("GitHub (facultatif)", [
-        "Si tu connectes GitHub, tu autorises Pythonnn à créer et mettre à jour <b>tes dépôts publics</b> pour y envoyer ton code. La clé d'accès fournie par GitHub reste <b>dans ton navigateur</b> et sert uniquement aux envois que tu demandes. Ton identité GitHub (nom d'utilisateur, email) est associée à ton compte.",
+        "Si tu connectes GitHub, tu autorises Pythonnn à lister tes dépôts publics, à en créer un si tu le demandes et à mettre à jour <b>le dépôt public que tu choisis</b> pour y envoyer ton code. La clé d'accès fournie par GitHub reste <b>dans ton navigateur</b> et sert uniquement aux envois que tu demandes. Ton identité GitHub (nom d'utilisateur, email) est associée à ton compte.",
         "Tu peux retirer cet accès à tout moment depuis la page Compte, ou sur GitHub : Settings, Applications, Authorized OAuth Apps.",
       ]),
       bloc("Services tiers", [
@@ -1392,9 +1392,19 @@
     drop.addEventListener("drop", async (ev) => { ev.preventDefault(); if (ev.dataTransfer.files.length) { const r = await Music.add(ev.dataTransfer.files); toast(r.added ? r.added + " morceau(x) ajouté(s)" : "Aucun fichier audio reconnu."); } });
 
     const list = h("ul", { class: "tracklist" });
+    const npArt = h("button", { class: "mu-art", type: "button", title: "Ouvrir le lecteur en grand", onclick: () => window.NowPlaying && NowPlaying.open("music") });
+    const npT = h("b"), npS = h("span", { class: "muted" }), npPlay = h("button", { class: "btn go", type: "button", onclick: () => Music.toggle() });
+    const npCard = h("div", { class: "panel mu-now" }, h("div", { class: "mu-bg", "aria-hidden": "true" }), npArt, h("div", { class: "mu-txt" }, h("div", { class: "eyebrow", text: "En cours de lecture" }), npT, npS,
+      h("div", { class: "row" }, npPlay, h("button", { class: "btn ghost", type: "button", text: "Lecteur en grand", onclick: () => window.NowPlaying && NowPlaying.open("music") }))),
+      h("span", { class: "mu-eq", "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"), h("i")));
     const usage = h("p", { class: "muted", style: "font-size:0.8667rem" });
     const unsub = Music.subscribe((st, tick) => {
       if (tick) return;
+      const ct = st.tracks[st.current] || st.tracks[0];
+      npCard.hidden = !st.tracks.length; npCard.classList.toggle("is-playing", !!st.playing);
+      if (ct && window.NowPlaying) { NowPlaying.trackArt(npArt, ct); setTimeout(() => { const bg = npCard.querySelector(".mu-bg"); if (bg && bg.dataset.tid !== npArt.dataset.tid + npArt.innerHTML.length) { bg.dataset.tid = npArt.dataset.tid + npArt.innerHTML.length; bg.innerHTML = npArt.innerHTML; } }, 450); }
+      npT.textContent = ct ? ct.name : ""; npS.textContent = st.tracks.length + " morceau" + (st.tracks.length > 1 ? "x" : "") + " dans ta playlist" + (st.shuffle ? " · aléatoire" : "");
+      npPlay.innerHTML = st.playing ? I.pause + "Pause" : I.play + (st.current >= 0 ? "Reprendre" : "Lancer la playlist");
       if (st.error) { list.replaceChildren(h("div", { class: "empty", text: st.error })); return; }
       if (!st.tracks.length) { list.replaceChildren(h("div", { class: "empty", text: "Ta playlist est vide. Ajoute des morceaux calmes (lo-fi, piano, sons de pluie…) pour tes séances." })); }
       else list.replaceChildren(...st.tracks.map((t, i) => {
@@ -1405,7 +1415,8 @@
           del.dataset.armed = "1"; del.style.color = "var(--err)"; del.title = "Cliquer encore pour retirer";
           setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.style.color = ""; } }, 3000);
         });
-        return h("li", { class: "track" + (cur ? " current" : "") },
+        const th = h("span", { class: "tr-art", "aria-hidden": "true" }); if (window.NowPlaying) NowPlaying.trackArt(th, t);
+        return h("li", { class: "track" + (cur ? " current" : "") + (cur && st.playing ? " playing" : "") }, th,
           h("button", { class: "play", type: "button", "aria-label": (cur && st.playing ? "Pause " : "Lire ") + t.name, html: cur && st.playing ? I.pause : I.play, onclick: () => (cur ? Music.toggle() : Music.play(i)) }),
           h("div", { style: "min-width:0" }, h("div", { class: "nm", text: t.name }), h("div", { class: "sz", text: fmtSize(t.size) })),
           del);
@@ -1438,7 +1449,7 @@
     paint();
 
     v.append(h("div", { class: "two" },
-      h("div", { class: "panel", style: "display:flex;flex-direction:column;gap:14px" }, drop, h("h2", { text: "Ma playlist" }), list, usage),
+      h("div", { class: "panel", style: "display:flex;flex-direction:column;gap:14px" }, npCard, drop, h("h2", { text: "Ma playlist" }), list, usage),
       h("div", { class: "panel", style: "display:flex;flex-direction:column;gap:16px;align-self:start" },
         h("div", { class: "eyebrow", text: "Minuteur de concentration" }), modes, face,
         h("div", { class: "row", style: "justify-content:center" }, startBtn, h("button", { class: "btn ghost", type: "button", text: "Remettre à zéro", onclick: () => { stopTimer(); timer.left = timer.mode * 60; paint(); } })),
@@ -1452,14 +1463,14 @@
   const player = $("#player");
   const pl = {
     seek: h("div", { class: "seek", title: "Avancer" }, h("i")),
-    name: h("b"), time: h("span"),
+    name: h("b"), time: h("span"), art: h("span", { class: "art", "aria-hidden": "true" }), // design-v2
     play: h("button", { class: "icon-btn main", type: "button", "aria-label": "Lecture" }),
     shuffle: h("button", { class: "icon-btn opt", type: "button", "aria-label": "Aléatoire", html: I.shuffle }),
     repeat: h("button", { class: "icon-btn opt", type: "button", "aria-label": "Répéter", html: I.repeat }),
     vol: h("input", { type: "range", min: "0", max: "1", step: "0.05", "aria-label": "Volume" }),
   };
   player.append(pl.seek, h("div", { class: "wrap" },
-    h("div", { class: "now" }, h("a", { class: "art", href: "#musique", "aria-label": "Ouvrir ma musique", html: I.music }), h("div", { style: "min-width:0" }, pl.name, pl.time)),
+    h("button", { class: "now", type: "button", title: "Ouvrir le lecteur en grand", onclick: () => (window.NowPlaying ? NowPlaying.open("music") : (location.hash = "#musique")) }, pl.art, h("div", { style: "min-width:0" }, pl.name, pl.time)),
     h("div", { class: "ctrls" }, pl.shuffle, h("button", { class: "icon-btn", type: "button", "aria-label": "Précédent", html: I.prev, onclick: () => Music.prev() }), pl.play, h("button", { class: "icon-btn", type: "button", "aria-label": "Suivant", html: I.next, onclick: () => Music.next() }), pl.repeat),
     h("div", { class: "right" }, h("span", { class: "volwrap" }, h("span", { class: "muted", html: I.vol, style: "display:grid;width:18px" }), pl.vol),
       h("button", { class: "icon-btn", type: "button", title: "Réduire le lecteur", "aria-label": "Réduire le lecteur", html: I.down, onclick: () => {
@@ -1481,9 +1492,11 @@
     player.hidden = !show;
     bubble.hidden = !(has && P.playerMin);
     bubble.classList.toggle("playing", !!st.playing);
+    player.classList.toggle("is-playing", !!st.playing);
     document.documentElement.style.setProperty("--player-h", show ? (innerWidth <= 640 ? "60px" : "64px") : "0px");
     if (!show) return;
     const t = st.tracks[st.current];
+    if (window.NowPlaying) NowPlaying.trackArt(pl.art, t || st.tracks[0]);
     pl.name.textContent = t ? t.name : st.tracks.length + " morceau" + (st.tracks.length > 1 ? "x" : "") + " dans ta playlist";
     pl.time.textContent = t ? fmtTime(st.time) + " / " + fmtTime(st.duration) : "Appuie sur lecture";
     pl.seek.firstChild.style.width = (st.duration ? (st.time / st.duration) * 100 : 0) + "%";
@@ -1527,7 +1540,7 @@
   fire("ready");
   route();
   BOOTED = true;
-  if (!S.name && !localStorage.getItem(KEY + ":vu")) { try { localStorage.setItem(KEY + ":vu", "1"); } catch (e) {} onboarding(); }
+  if (!PN.welcome && !S.name && !localStorage.getItem(KEY + ":vu")) { try { localStorage.setItem(KEY + ":vu", "1"); } catch (e) {} onboarding(); }
   // Précharge Python en arrière-plan après l'affichage.
   setTimeout(() => PyRunner.warmup(), 1500);
 })();

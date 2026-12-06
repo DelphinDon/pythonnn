@@ -20,6 +20,28 @@
     spin: '<svg class="pod-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',
   };
 
+  /* ---------- jaquettes : une par épisode, aux couleurs de sa partie du livre ---------- */
+  const PART = (n) => n === 0 ? { name: "Intro", h: [42, 28] } : n <= 6 ? { name: "Les bases", h: [212, 190] } : n <= 10 ? { name: "Intermédiaire", h: [262, 290] }
+    : n <= 15 ? { name: "POO et avancé", h: [168, 140] } : { name: "Projets pros", h: [22, 340] };
+  function cover(n) {
+    const ep = byN(n); if (!ep) return "";
+    const pt = PART(n), sh = (n * 7) % 24 - 12, h1 = pt.h[0] + sh, h2 = pt.h[1] + sh, id = "pc" + n;
+    const big = n === 0 ? "0" : n <= 15 ? String(n) : "P" + (n - 15), label = n === 0 ? "INTRO" : n <= 15 ? "CHAPITRE" : "PROJET";
+    const words = ep.short.split(" "), lines = [""];
+    words.forEach((w) => { if ((lines[lines.length - 1] + " " + w).trim().length > 18 && lines.length < 3) lines.push(w); else lines[lines.length - 1] = (lines[lines.length - 1] + " " + w).trim(); });
+    let rings = ""; for (let i = 0; i < 6; i++) rings += '<circle cx="250" cy="60" r="' + (40 + i * 34) + '" fill="none" stroke="#fff" stroke-opacity="' + (0.16 - i * 0.022).toFixed(3) + '" stroke-width="' + (i % 2 ? 1 : 2) + '"/>';
+    let dots = ""; for (let i = 0; i < 14; i++) { const x = (i * 53 + n * 17) % 300, y = (i * 97 + n * 29) % 300; dots += '<circle cx="' + x + '" cy="' + y + '" r="' + (1 + (i % 3) * 0.6) + '" fill="#fff" fill-opacity=".35"/>'; }
+    return '<svg class="pc-svg" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Jaquette de l\'épisode ' + n + '">' +
+      '<defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + h1 + ' 70% 46%)"/><stop offset="1" stop-color="hsl(' + h2 + ' 75% 18%)"/></linearGradient>' +
+      '<radialGradient id="' + id + 'r" cx=".2" cy=".9" r=".8"><stop offset="0" stop-color="hsl(' + (h1 + 40) + ' 90% 60%)" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>' +
+      '<rect width="300" height="300" fill="url(#' + id + 'g)"/><rect width="300" height="300" fill="url(#' + id + 'r)"/>' + rings + dots +
+      '<path d="M26 40c0-6 4-10 10-10h8c4 0 6-2 6-6v-8" stroke="#4f8fd6" stroke-width="5" fill="none" stroke-linecap="round" transform="translate(0 6)"/><path d="M58 18c0 6-4 10-10 10h-8c-4 0-6 2-6 6v8" stroke="#f2c84b" stroke-width="5" fill="none" stroke-linecap="round" transform="translate(0 6)"/>' +
+      '<text x="24" y="92" fill="#fff" fill-opacity=".8" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" letter-spacing="3">' + label + '</text>' +
+      '<text x="18" y="200" fill="#fff" font-family="Sora, Segoe UI, sans-serif" font-size="' + (big.length > 2 ? 104 : 124) + '" font-weight="700" letter-spacing="-6">' + big + '</text>' +
+      lines.map((l, i) => '<text x="24" y="' + (236 + i * 22) + '" fill="#fff" font-family="Inter, Segoe UI, sans-serif" font-size="19" font-weight="600">' + l.replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</text>').join("") +
+      '<text x="276" y="284" text-anchor="end" fill="#fff" fill-opacity=".6" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="1.5">MAÎTRISER PYTHON</text></svg>';
+  }
+
   /* ---------- état mémorisé ---------- */
   let st = { pos: {}, done: {}, last: null, speed: 1, auto: true };
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
@@ -172,7 +194,7 @@
     bar.innerHTML =
       '<div class="pod-seek" title="Avancer ou reculer"><i></i></div>' +
       '<div class="wrap pod-in">' +
-      '<a class="pod-now" href="#podcast" title="Voir tous les épisodes"><span class="pod-art">' + ICON.head + '</span><span class="pod-txt"><b></b><span class="pod-time"></span></span></a>' +
+      '<button class="pod-now" type="button" title="Ouvrir le lecteur en grand"><span class="pod-art"></span><span class="pod-txt"><b></b><span class="pod-time"></span></span></button>' +
       '<div class="pod-ctrls">' +
       '<button class="icon-btn pod-b" type="button" aria-label="Reculer de 15 secondes">' + ICON.back + "</button>" +
       '<button class="icon-btn main pod-p" type="button" aria-label="Lecture"></button>' +
@@ -186,6 +208,7 @@
     bar.querySelector(".pod-p").onclick = () => toggle();
     bar.querySelector(".pod-speed").onclick = cycleSpeed;
     bar.querySelector(".pod-x").onclick = stop;
+    bar.querySelector(".pod-now").onclick = () => (window.NowPlaying ? NowPlaying.open("podcast") : (location.hash = "#podcast"));
     const seek = bar.querySelector(".pod-seek");
     seek.addEventListener("click", (e) => { const r = seek.getBoundingClientRect(); if (audio.duration) audio.currentTime = (e.clientX - r.left) / r.width * audio.duration; });
     subs.add(paintBar);
@@ -196,6 +219,8 @@
     if (!bar || bar.hidden || cur == null) return;
     const ep = byN(cur), d = audio.duration || ep.dur || 0;
     bar.querySelector(".pod-txt b").textContent = "Épisode " + ep.n + " · " + ep.short;
+    const art = bar.querySelector(".pod-art"); if (art.dataset.n !== String(ep.n)) { art.dataset.n = ep.n; art.innerHTML = cover(ep.n); }
+    bar.classList.toggle("is-playing", !audio.paused);
     bar.querySelector(".pod-time").textContent = fmt(audio.currentTime) + " / " + fmt(d);
     bar.querySelector(".pod-seek i").style.width = (d ? audio.currentTime / d * 100 : 0) + "%";
     const p = bar.querySelector(".pod-p"); p.innerHTML = audio.paused ? ICON.play : ICON.pause; p.setAttribute("aria-label", audio.paused ? "Lecture" : "Pause");
@@ -218,7 +243,7 @@
     const resumeBtn = el("button", { class: "btn go", type: "button" });
     const stats = el("div", { class: "pod-stats" });
     const auto = el("label", { class: "pod-auto" }, el("input", { type: "checkbox", checked: st.auto, onchange: (e) => { st.auto = e.target.checked; save(); } }), el("span", { text: "Enchaîner l'épisode suivant" }));
-    function paintHero() {
+    let paintHero = function () {
       const n = cur != null ? cur : st.last || 1, ep = byN(n), pos = cur === n ? audio.currentTime : st.pos[n] || 0;
       const label = playing(n) ? "Pause" : pos > 5 && !st.done[n] ? "Reprendre l'épisode " + n + " à " + fmt(pos) : st.last ? "Écouter l'épisode " + n : "Commencer par l'épisode 1";
       resumeBtn.innerHTML = (playing(n) ? ICON.pause : ICON.play) + "<span></span>"; resumeBtn.querySelector("span").textContent = label;
@@ -229,8 +254,18 @@
         el("div", { class: "stat" }, el("b", { text: heard() + " / " + EPISODES.length }), el("span", { text: "épisodes écoutés" })),
         el("div", { class: "stat" }, el("b", { text: String(offline.size) }), el("span", { text: "gardés hors ligne" })));
       if (ep) hero.dataset.ep = ep.n;
-    }
-    hero.append(el("div", { class: "pod-hero-top" }, el("span", { class: "pod-cover", html: ICON.head }), el("div", { class: "pod-hero-act" }, resumeBtn, auto)), stats);
+    };
+    const big = el("button", { class: "pod-cover", type: "button", title: "Ouvrir le lecteur en grand", onclick: () => { const n = cur != null ? cur : st.last || 1; if (cur == null) play(n); if (window.NowPlaying) NowPlaying.open("podcast"); } });
+    const heroT = el("div", { class: "pod-hero-t" });
+    hero.append(el("div", { class: "pod-hero-bg", "aria-hidden": "true" }), el("div", { class: "pod-hero-top" }, big, el("div", { class: "pod-hero-act" }, heroT, resumeBtn, auto)), stats);
+    const paintHero0 = paintHero;
+    paintHero = function () {
+      paintHero0();
+      const n = cur != null ? cur : st.last || 1, ep = byN(n);
+      if (big.dataset.n !== String(n)) { big.dataset.n = n; big.innerHTML = cover(n) + '<span class="pod-eq big" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>'; hero.querySelector(".pod-hero-bg").innerHTML = cover(n); }
+      heroT.replaceChildren(el("span", { class: "pod-hero-k", text: cur != null ? (playing(n) ? "En cours d'écoute" : "En pause") : st.last ? "Dernier épisode écouté" : "Pour commencer" }), el("b", { text: "Épisode " + n + " · " + (ep ? ep.short : "") }));
+      hero.classList.toggle("is-playing", playing(n));
+    };
     v.append(hero);
 
     const list = el("ol", { class: "pod-list" });
@@ -240,6 +275,7 @@
       dl.onclick = () => (offline.has(ep.n) ? forget(ep.n) : download(ep.n));
       btn.onclick = () => toggle(ep.n);
       const li = el("li", { class: "pod-ep" },
+        el("span", { class: "pod-thumb", html: cover(ep.n) + '<span class="pod-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' }),
         btn,
         el("div", { class: "pod-body" },
           el("div", { class: "pod-title" }, el("span", { class: "pod-num", text: ep.n === 0 ? "Intro" : (ep.n <= 15 ? "Ch. " : "Projet ") + (ep.n <= 15 ? ep.n : ep.n - 15) }), el("b", { text: ep.short })),
@@ -288,5 +324,11 @@
     return a;
   }
 
-  window.Podcast = { EPISODES, view, chip, play, toggle, stop, download, forget, get current() { return cur; } };
+  function seek(r) { if (audio.duration) audio.currentTime = Math.max(0, Math.min(1, r)) * audio.duration; }
+  function state() {
+    const n = cur != null ? cur : st.last || 1, ep = byN(n);
+    return { n, ep, active: cur != null, playing: cur != null && !audio.paused, time: cur === n ? audio.currentTime : st.pos[n] || 0, duration: (cur === n && audio.duration) || (ep && ep.dur) || 0, speed: st.speed, auto: st.auto, hasPrev: !!byN(n - 1), hasNext: !!byN(n + 1) };
+  }
+  function onChange(f) { subs.add(f); ticks.add(f); return () => { subs.delete(f); ticks.delete(f); }; }
+  window.Podcast = { EPISODES, view, chip, play, toggle, stop, download, forget, cover, seek, skip, cycleSpeed, state, onChange, part: PART, get current() { return cur; } };
 })();

@@ -1,11 +1,11 @@
 /* Pythonnn — service worker : rend le site installable et utilisable hors ligne.
    - Fichiers du site : réseau d'abord (toujours la dernière version), copie de secours hors ligne.
    - Bibliothèques des CDN (versions figées) : cache d'abord, téléchargées une seule fois. */
-const VERSION = "pythonnn-v4-cpt-pod";
+const VERSION = "pythonnn-v5-cpt-pod-d2";
 const SHELL = [
   "./", "index.html", "css/style.css", "favicon.svg", "manifest.webmanifest", "img/fond.svg", "img/fond-clair.svg", "img/icon-192.png",
   "js/app.js", "js/runner.js", "js/py-worker.js", "js/harness.py", "js/music.js", "js/podcast.js", "css/podcast.css",
-  "js/data/sections-1.js", "js/data/sections-2.js", "js/data/sections-3.js", "js/data/sections-4.js", "js/data/extra.js", "js/comptes.js", "js/data/duels.js", "css/comptes.css",
+  "js/data/sections-1.js", "js/data/sections-2.js", "js/data/sections-3.js", "js/data/sections-4.js", "js/data/extra.js", "js/comptes.js", "js/data/duels.js", "css/comptes.css", "js/lecteur.js", "css/design.css",
 ];
 const CDN = /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 

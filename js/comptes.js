@@ -38,6 +38,10 @@
   const DUELS = () => window.DUELS || [];
   const duelDef = (id) => DUELS().find((d) => d.id === id);
   const LEVELS = { 1: "Échauffement", 2: "Intermédiaire", 3: "Expert" };
+  const PSEUDO_RE = /^[A-Za-z0-9À-ÖØ-öø-ÿ_.-]{3,20}$/;
+  const PSEUDO_HELP = "3 à 20 caractères : lettres, chiffres, _ . ou - (sans espace).";
+  const WELCOME_KEY = "pythonnn:accueil-compte", AV_KEY = "pythonnn:avatar";
+  let welcomeClose = null;
   const isAuthErr = (e) => e && (e.status === 401 || /JWT|not authenticated/i.test(e.message || ""));
 
   function frError(e) {
@@ -54,6 +58,8 @@
       [/manual linking|identity.*(disabled|not enabled)/i, "La connexion GitHub n'est pas encore activée sur le site (réglage « Allow manual linking » dans Supabase)."],
       [/provider is not enabled|Unsupported provider/i, "La connexion GitHub n'est pas encore activée sur le site."],
       [/already linked|identity_already_exists|Identity is already linked/i, "Ce compte GitHub est déjà relié à un autre compte Pythonnn."],
+      [/profiles_pseudo_unique|duplicate key.*pseudo/i, "Ce pseudo est déjà pris : choisis-en un autre."],
+      [/Pseudo invalide/i, "Pseudo invalide : 3 à 20 caractères, lettres, chiffres, _ . ou - (sans espace)."],
       [/Failed to fetch|NetworkError|Load failed/i, "Pas de connexion internet (ou le serveur ne répond pas). Réessaie dans un instant."],
       [/relation .* does not exist|Could not find the (table|function)|PGRST20[25]/i, "La base de données du site n'est pas encore prête (script SQL à lancer dans Supabase)."],
       [/plus disponible|déjà|Impossible|attendre|Tu as déjà|Connexion requise|introuvable|participes/i, null],
@@ -64,6 +70,8 @@
 
   /* ================= démarrage ================= */
   PN.hooks.ready.push(init);
+  // L'écran d'accueil (créer un compte / se connecter / sans compte) remplace la petite fenêtre « Ton prénom ».
+  if (window.supabase && window.supabase.createClient) PN.welcome = true;
   function init() {
     ({ h, $, toast } = PN);
     // Lien « Défis » dans la barre de navigation, bouton Compte à côté des réglages.
@@ -78,12 +86,12 @@
     gear ? gear.before(btn) : $(".top-stats").append(btn);
     window.addEventListener("hashchange", markCurrent);
 
-    if (!window.supabase || !window.supabase.createClient) { paintAcct(); return; }
+    if (!window.supabase || !window.supabase.createClient) { PN.welcome = false; paintAcct(); return; }
     try {
       sb = window.supabase.createClient(SB_URL, SB_KEY, {
         auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true, storageKey: "pythonnn:auth" },
       });
-    } catch (e) { console.error(e); sb = null; paintAcct(); return; }
+    } catch (e) { console.error(e); sb = null; PN.welcome = false; paintAcct(); return; }
 
     // Retour d'un lien reçu par email ou de GitHub : ?code=… ou ?error=…
     const qs = new URLSearchParams(location.search);
@@ -101,7 +109,9 @@
       else if (ev === "USER_UPDATED" && /^#compte/.test(location.hash)) setTimeout(PN.route, 0);
     });
     sb.auth.getSession().then(({ data }) => {
-      if (/[?&](code|gh|error)=?/.test(location.search)) cleanUrl();
+      const special = /[?&](code|gh|error)=?/.test(location.search);
+      if (special) cleanUrl();
+      if (!special && !(data && data.session) && !ls.get(WELCOME_KEY, false) && !/^#(compte|mentions|apropos)/.test(location.hash)) setTimeout(showWelcome, 250);
       if (fromGh) afterGhReturn(data && data.session);
       else if (hadCode && !err && !(data && data.session)) {
         // Lien de l'email ouvert dans un autre navigateur (ou une autre appli) que celui de la demande.
@@ -136,7 +146,8 @@
     const meta = (user && user.user_metadata) || {};
     const ini = user ? ((meta.first_name || "").charAt(0) + (meta.last_name || "").charAt(0)).toUpperCase() || (user.email || "?").charAt(0).toUpperCase() : "";
     b.classList.toggle("on", !!user);
-    b.innerHTML = user ? '<span class="acct-ini">' + PN.esc(ini) + "</span>" : IC.user;
+    const av = user ? ls.get(AV_KEY, null) : null;
+    b.innerHTML = user ? (av ? '<span class="acct-ini acct-av"><img alt="" src="' + PN.esc(av) + '"></span>' : '<span class="acct-ini">' + PN.esc(ini) + "</span>") : IC.user;
     b.title = user ? "Mon compte (" + (meta.first_name || user.email) + ") · " + syncLabel() : "Créer un compte ou se connecter";
     b.dataset.sync = sync.state;
     markCurrent();
@@ -146,17 +157,35 @@
   }
   function setSync(state, msg) { sync.state = state; sync.msg = msg || ""; paintAcct(); const el = $("#syncLine"); if (el) el.replaceWith(syncLine()); }
 
+  // La colonne avatar_url n'existe qu'après la mise à jour n°2 du SQL : sans elle, on lit les profils sans photo.
+  let hasAvatarCol = true;
+  async function selProfiles(cols, build) {
+    if (hasAvatarCol) {
+      const r = await build(sb.from("profiles").select(cols + ",avatar_url"));
+      if (!r.error || !/avatar_url/.test(r.error.message || "")) return r;
+      hasAvatarCol = false;
+    }
+    return build(sb.from("profiles").select(cols));
+  }
   async function onLogin() {
-    loadProfile();
+    if (welcomeClose) { welcomeClose(); welcomeClose = null; }
+    loadProfile().then((p) => {
+      const want = user && user.user_metadata && user.user_metadata.pseudo;
+      if (p && want && PSEUDO_RE.test(want) && p.pseudo.toLowerCase() !== want.toLowerCase() && !ls.get("pythonnn:pseudo-pose:" + user.id, false)) {
+        ls.set("pythonnn:pseudo-pose:" + user.id, true);
+        sb.from("profiles").update({ pseudo: want }).eq("id", user.id).then(({ error }) => { if (!error) profile.pseudo = want; });
+      }
+    });
     if (!PN.S.name && user.user_metadata && user.user_metadata.first_name) { PN.S.name = user.user_metadata.first_name; PN.save(true); }
     await syncNow(true);
     if (/^#(compte|duel)/.test(location.hash)) PN.route();
   }
-  function onLogout() { profile = null; setSync("off"); if (/^#(compte|duel)/.test(location.hash)) PN.route(); }
+  function onLogout() { profile = null; ls.del(AV_KEY); setSync("off"); if (/^#(compte|duel)/.test(location.hash)) PN.route(); }
   async function loadProfile() {
     if (!user) return null;
-    const { data } = await sb.from("profiles").select("id,pseudo,rating,wins,losses,draws").eq("id", user.id).maybeSingle();
+    const { data } = await selProfiles("id,pseudo,rating,wins,losses,draws", (q) => q.eq("id", user.id).maybeSingle());
     profile = data || null;
+    if (profile) { ls.set(AV_KEY, profile.avatar_url || null); paintAcct(); }
     return profile;
   }
 
@@ -245,6 +274,178 @@
     if (first) toast("Progression synchronisée avec ton compte.");
   }
 
+  /* ================= écran d'accueil (première visite) ================= */
+  function showWelcome(startMode) {
+    if (welcomeClose || user) return;
+    ls.set(WELCOME_KEY, true);
+    const ov = h("div", { class: "welcome-ov", role: "dialog", "aria-modal": "true", "aria-labelledby": "wlc-t" });
+    const close = () => { ov.classList.add("out"); document.removeEventListener("keydown", onKey); setTimeout(() => ov.remove(), 220); welcomeClose = null; document.documentElement.classList.remove("wlc-lock"); };
+    const onKey = (e) => { if (e.key === "Escape") (side.dataset.step === "name" ? close() : noAccount()); };
+    welcomeClose = close;
+    const side = h("div", { class: "wlc-side" });
+    const nb = (n, t) => h("li", null, h("b", { text: n }), h("span", { text: t }));
+    const hero = h("div", { class: "wlc-hero" },
+      h("div", { class: "wlc-logo", html: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#182437"/><path d="M9 21c0-3 2-5 5-5h4c2 0 3-1 3-3V9" stroke="#4f8fd6" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M23 11c0 3-2 5-5 5h-4c-2 0-3 1-3 3v4" stroke="#f2c84b" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="21" cy="7.5" r="1.6" fill="#4f8fd6"/><circle cx="11" cy="24.5" r="1.6" fill="#f2c84b"/></svg><span>Python<b>nn</b></span>' }),
+      h("div", { class: "eyebrow", text: "Bienvenue" }),
+      h("h1", { id: "wlc-t", html: "Apprends Python en écrivant <em>du vrai code</em>" }),
+      h("p", { class: "muted", text: "Des premières lignes aux projets professionnels : chaque défi est vérifié automatiquement dans ton navigateur, et la suite se débloque quand ton code fonctionne." }),
+      h("ul", { class: "wlc-nums" }, nb(String(PN.SECTIONS.length), "sections"), nb(String(PN.ALL.length), "défis corrigés"), nb("8", "grands projets"), nb("24", "épisodes audio")),
+      h("pre", { class: "wlc-code", "aria-hidden": "true", html: '<span class="k">def</span> <span class="f">apprendre</span>(toi):\n    <span class="k">while</span> toi.motivation:\n        toi.code()\n    <span class="k">return</span> <span class="s">"pro"</span>' }));
+    function choices() {
+      side.dataset.step = "";
+      const card = (cls, ic, title, text, fn, badge) => {
+        const b = h("button", { type: "button", class: "wlc-choice " + cls }, h("span", { class: "wlc-ic", html: ic }), h("span", { class: "wlc-ct" }, h("b", null, title, badge ? h("i", { class: "wlc-badge", text: badge }) : null), h("small", { text })), h("span", { class: "wlc-arrow", "aria-hidden": "true", text: "→" }));
+        b.addEventListener("click", fn); return b;
+      };
+      side.replaceChildren(
+        h("h2", { text: "Comment veux-tu commencer ?" }),
+        card("c1", IC.user, "Créer un compte", "Gratuit. Ta progression sur tous tes appareils, les défis entre joueurs et l'envoi de ton code sur GitHub.", () => auth("signup"), "Conseillé"),
+        card("c2", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>', "Se connecter", "J'ai déjà un compte Pythonnn.", () => auth("login")),
+        card("c3", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>', "Continuer sans compte", "Tout reste sur cet appareil. Tu pourras créer un compte plus tard (silhouette en haut à droite).", noAccount),
+        h("p", { class: "wlc-legal muted", html: 'En continuant, tu acceptes la page <a href="#mentions" target="_blank">confidentialité</a>. Aucune publicité.' }));
+      const f = side.querySelector(".wlc-choice"); if (f) f.focus();
+    }
+    function auth(mode) {
+      const back = h("button", { type: "button", class: "linkbtn wlc-back", text: "← Retour aux choix", onclick: choices });
+      side.replaceChildren(back, authPanel(mode, { bare: true, onDone: close, onPending: close }));
+      const i = side.querySelector("input"); if (i) i.focus();
+    }
+    function noAccount() {
+      if (PN.S.name) { close(); return; }
+      side.dataset.step = "name";
+      const inp = h("input", { type: "text", placeholder: "Ton prénom (facultatif)", maxlength: "30", autocomplete: "given-name", "aria-label": "Ton prénom" });
+      const go = () => { const n = inp.value.trim(); if (n) { PN.S.name = n; PN.save(true); } close(); PN.route(); };
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      side.replaceChildren(h("button", { type: "button", class: "linkbtn wlc-back", text: "← Retour aux choix", onclick: choices }),
+        h("h2", { text: "Comment t'appelles-tu ?" }), h("p", { class: "muted", text: "Juste pour te saluer sur l'accueil. Il reste sur cet appareil." }), inp,
+        h("div", { class: "row" }, h("button", { class: "btn go", type: "button", text: "C'est parti", onclick: go }), h("a", { class: "btn ghost", href: "#apropos", onclick: () => close(), text: "Comment ça marche ?" })));
+      inp.focus();
+    }
+    ov.append(h("div", { class: "wlc-card" }, hero, side));
+    ov.addEventListener("click", (e) => { if (e.target === ov) noAccount(); });
+    document.addEventListener("keydown", onKey);
+    document.body.append(ov); document.documentElement.classList.add("wlc-lock");
+    startMode ? auth(startMode) : choices();
+  }
+  PN.showWelcome = showWelcome;
+
+  /* ================= photo de profil ================= */
+  function avatarEl(url, name, size) {
+    const ini = String(name || "?").trim().charAt(0).toUpperCase() || "?";
+    const el = h("span", { class: "avatar" + (size ? " " + size : ""), "aria-hidden": "true" });
+    if (url) { const img = h("img", { alt: "", src: url, loading: "lazy" }); img.onerror = () => { el.textContent = ini; }; el.append(img); } else el.textContent = ini;
+    return el;
+  }
+  // Recadrage carré (glisser + zoom) puis compression en WebP 256 × 256 dans le navigateur.
+  function cropAvatar(file) {
+    return new Promise((resolve) => {
+      if (!/^image\//.test(file.type)) { toast("Choisis une image (JPG, PNG, WebP…)."); return resolve(null); }
+      if (file.size > 15 * 1048576) { toast("Image trop lourde (15 Mo maximum)."); return resolve(null); }
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onerror = () => { URL.revokeObjectURL(url); toast("Cette image ne peut pas être lue."); resolve(null); };
+      img.onload = () => {
+        const V = 240; let zoom = 1, ox = 0, oy = 0, done = false;
+        const base = V / Math.min(img.width, img.height);
+        const cv = h("canvas", { class: "av-crop", width: String(V * 2), height: String(V * 2) });
+        const ctx = cv.getContext("2d");
+        const clamp = () => { const sc = base * zoom, w = img.width * sc, hh = img.height * sc; ox = Math.min(0, Math.max(V - w, ox)); oy = Math.min(0, Math.max(V - hh, oy)); };
+        const center = () => { const sc = base * zoom; ox = (V - img.width * sc) / 2; oy = (V - img.height * sc) / 2; };
+        const draw = () => { clamp(); ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, V, V); const sc = base * zoom; ctx.drawImage(img, ox, oy, img.width * sc, img.height * sc); };
+        center(); draw();
+        let drag = null;
+        cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, ox, oy }; cv.setPointerCapture(e.pointerId); });
+        cv.addEventListener("pointermove", (e) => { if (!drag) return; const r = V / cv.getBoundingClientRect().width; ox = drag.ox + (e.clientX - drag.x) * r; oy = drag.oy + (e.clientY - drag.y) * r; draw(); });
+        cv.addEventListener("pointerup", () => (drag = null));
+        const zr = h("input", { type: "range", min: "1", max: "3", step: "0.01", value: "1", "aria-label": "Zoom" });
+        zr.addEventListener("input", () => { const c = V / 2, sc0 = base * zoom; zoom = +zr.value; const sc1 = base * zoom; ox = c - (c - ox) * (sc1 / sc0); oy = c - (c - oy) * (sc1 / sc0); draw(); });
+        const end = (v) => { if (done) return; done = true; URL.revokeObjectURL(url); resolve(v); };
+        const close = PN.modal((close) => {
+          const ok = h("button", { class: "btn go", type: "button", text: "Utiliser cette photo" });
+          ok.addEventListener("click", () => {
+            const out = h("canvas", { width: "256", height: "256" }), o = out.getContext("2d"), k = 256 / V, sc = base * zoom;
+            o.imageSmoothingQuality = "high"; o.drawImage(img, ox * k, oy * k, img.width * sc * k, img.height * sc * k);
+            const tryType = (type, q) => new Promise((r) => out.toBlob((b) => r(b && b.type === type ? b : null), type, q));
+            (async () => { let b = await tryType("image/webp", 0.86); if (!b) b = await tryType("image/jpeg", 0.86); close(); end(b); })();
+          });
+          return [h("div", { class: "eyebrow", text: "Photo de profil" }), h("h2", { text: "Cadre ta photo" }),
+            h("p", { class: "muted", text: "Fais glisser l'image et règle le zoom." }), h("div", { class: "av-crop-wrap" }, cv), zr,
+            h("div", { class: "actions" }, h("button", { class: "btn ghost", type: "button", text: "Annuler", onclick: () => { close(); end(null); } }), ok)];
+        });
+        const ov = document.querySelector(".overlay:last-of-type");
+        if (ov) new MutationObserver((m, o) => { if (!ov.isConnected) { o.disconnect(); end(null); } }).observe(document.body, { childList: true });
+      };
+      img.src = url;
+    });
+  }
+  async function removeAvatarFiles(except) {
+    try {
+      const { data } = await sb.storage.from("avatars").list(user.id, { limit: 50 });
+      const names = (data || []).map((f) => user.id + "/" + f.name).filter((n) => n !== except);
+      if (names.length) await sb.storage.from("avatars").remove(names);
+    } catch (e) {}
+  }
+  async function setAvatar(blob) {
+    const path = user.id + "/photo-" + Date.now() + (blob.type === "image/webp" ? ".webp" : ".jpg");
+    const up = await sb.storage.from("avatars").upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
+    if (up.error) throw up.error;
+    const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+    const { error } = await sb.from("profiles").update({ avatar_url: url }).eq("id", user.id);
+    if (error) throw error;
+    profile = Object.assign(profile || {}, { avatar_url: url }); ls.set(AV_KEY, url); paintAcct();
+    removeAvatarFiles(path);
+  }
+  async function clearAvatar() {
+    const { error } = await sb.from("profiles").update({ avatar_url: null }).eq("id", user.id);
+    if (error) throw error;
+    profile = Object.assign(profile || {}, { avatar_url: null }); ls.del(AV_KEY); paintAcct();
+    removeAvatarFiles(null);
+  }
+  function avatarRow() {
+    const pic = h("div", { class: "av-big" }, avatarEl(profile && profile.avatar_url, (profile && profile.pseudo) || (user.user_metadata || {}).first_name, "lg"));
+    const input = h("input", { type: "file", accept: "image/*", hidden: true });
+    const pick = h("button", { class: "btn small", type: "button", text: profile && profile.avatar_url ? "Changer" : "Ajouter une photo" });
+    const rm = h("button", { class: "btn small ghost", type: "button", text: "Retirer", hidden: !(profile && profile.avatar_url) });
+    pick.addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+      const f = input.files && input.files[0]; input.value = ""; if (!f) return;
+      const blob = await cropAvatar(f); if (!blob) return;
+      await busyBtn(pick, "Envoi…", async () => {
+        try { await setAvatar(blob); toast("Photo de profil enregistrée."); PN.route(); }
+        catch (e) { toast(/bucket|not found|avatar_url|row-level/i.test(e.message || "") ? "Les photos ne sont pas encore activées sur le site (mise à jour n°2 du SQL à lancer dans Supabase)." : frError(e)); }
+      });
+    });
+    rm.addEventListener("click", () => busyBtn(rm, "…", async () => { try { await clearAvatar(); toast("Photo retirée."); PN.route(); } catch (e) { toast(frError(e)); } }));
+    return row("Photo de profil", "Facultative. Visible par les autres joueurs (classement, défis). Recadrée en carré et allégée avant l'envoi.", pic, pick, rm, input);
+  }
+
+  /* ================= pseudo ================= */
+  async function pseudoFree(p) {
+    if (!sb || !PSEUDO_RE.test(p)) return false;
+    try { const { data, error } = await sb.rpc("pseudo_disponible", { p }); return error ? null : !!data; } catch (e) { return null; }
+  }
+  // Champ « Pseudo » qui dit en direct s'il est libre.
+  function pseudoField(value, current) {
+    const inp = h("input", { id: "f-pseudo", name: "pseudo", type: "text", value: value || "", maxlength: "20", minlength: "3", required: true, autocomplete: "nickname", spellcheck: "false", autocapitalize: "off", placeholder: "ex. lea_codeuse" });
+    const hint = h("small", { class: "acc-hint", "aria-live": "polite", text: PSEUDO_HELP });
+    let t = null, seq = 0;
+    const check = async () => {
+      const p = inp.value.trim(), my = ++seq;
+      inp.dataset.ok = "";
+      if (!p) { hint.textContent = PSEUDO_HELP; hint.className = "acc-hint"; return; }
+      if (!PSEUDO_RE.test(p)) { hint.textContent = PSEUDO_HELP; hint.className = "acc-hint err"; inp.dataset.ok = "0"; return; }
+      if (current && p.toLowerCase() === current.toLowerCase()) { hint.textContent = "C'est ton pseudo actuel."; hint.className = "acc-hint"; inp.dataset.ok = "1"; return; }
+      hint.textContent = "Vérification…"; hint.className = "acc-hint";
+      const free = await pseudoFree(p); if (my !== seq) return;
+      if (free === false) { hint.textContent = "« " + p + " » est déjà pris : essaie une variante."; hint.className = "acc-hint err"; inp.dataset.ok = "0"; }
+      else { hint.textContent = free ? "« " + p + " » est libre !" : PSEUDO_HELP; hint.className = "acc-hint" + (free ? " ok" : ""); inp.dataset.ok = free ? "1" : ""; }
+    };
+    inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(check, 350); });
+    inp.check = check;
+    const wrap = h("label", { class: "acc-field", for: "f-pseudo" }, h("span", { text: "Pseudo (visible par les autres joueurs)" }), inp, hint);
+    wrap.input = inp;
+    return wrap;
+  }
+
   /* ================= page Compte ================= */
   PN.views.compte = () => ({ node: viewAccount(), view: "compte" });
   const field = (label, attrs) => {
@@ -275,9 +476,10 @@
     return v;
   }
 
-  function authPanel() {
-    let mode = authMode;
-    const wrap = h("div", { class: "panel acc-auth" });
+  function authPanel(startMode, opts) {
+    opts = opts || {};
+    let mode = startMode || authMode;
+    const wrap = h("div", { class: "panel acc-auth" + (opts.bare ? " bare" : "") });
     function render() {
       const msg = msgBox();
       const tabs = h("div", { class: "seg acc-tabs", role: "radiogroup", "aria-label": "Choisir" },
@@ -286,22 +488,30 @@
       if (mode === "signup") {
         form = h("form", { class: "acc-form", novalidate: false },
           h("div", { class: "acc-two" }, field("Prénom", { name: "first", type: "text", autocomplete: "given-name", maxlength: "40" }), field("Nom", { name: "last", type: "text", autocomplete: "family-name", maxlength: "40" })),
+          pseudoField(""),
           field("Adresse email", { name: "email", type: "email", autocomplete: "email", inputmode: "email" }),
           pwField("Mot de passe (8 caractères minimum)", "password", "new-password"),
-          h("label", { class: "acc-check" }, h("input", { type: "checkbox", name: "ok", required: true }), h("span", { html: "J'ai lu la page <a href=\"#mentions\">confidentialité</a> : seuls mon pseudo (« Prénom N. ») et mes résultats aux défis sont visibles par les autres membres." })),
+          h("label", { class: "acc-check" }, h("input", { type: "checkbox", name: "ok", required: true }), h("span", { html: "J'ai lu la page <a href=\"#mentions\" target=\"_blank\">confidentialité</a> : seuls mon pseudo et mes résultats aux défis sont visibles par les autres membres (jamais mon nom ni mon email)." })),
           h("button", { class: "btn go", type: "submit", text: "Créer mon compte" }), msg);
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
-          const f = form.elements, first = f.first.value.trim(), last = f.last.value.trim(), email = f.email.value.trim(), pw = f.password.value;
-          if (!first || !last) return say(msg, "Indique ton prénom et ton nom.");
+          const f = form.elements, first = f.first.value.trim(), last = f.last.value.trim(), pseudo = f.pseudo.value.trim(), email = f.email.value.trim(), pw = f.password.value;
+          if (!first || !last) return say(msg, "Indique ton prénom et ton nom (ils restent privés).");
+          if (!PSEUDO_RE.test(pseudo)) { f.pseudo.focus(); return say(msg, "Choisis un pseudo : " + PSEUDO_HELP); }
           if (pw.length < 8) return say(msg, "Mot de passe trop court : 8 caractères minimum.");
           if (!f.ok.checked) return say(msg, "Coche la case pour confirmer que tu as lu la page confidentialité.");
           await busyBtn(form.querySelector("button[type=submit]"), "Création…", async () => {
-            const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { first_name: first, last_name: last }, emailRedirectTo: SITE } });
+            if ((await pseudoFree(pseudo)) === false) { f.pseudo.focus(); f.pseudo.check && f.pseudo.check(); return say(msg, "Ce pseudo est déjà pris : choisis-en un autre."); }
+            const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { first_name: first, last_name: last, pseudo }, emailRedirectTo: SITE } });
             if (error) return say(msg, frError(error));
             if (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length) return say(msg, frError("User already registered"));
-            if (!data.session) { say(msg, "Presque fini : ouvre l'email que tu viens de recevoir et clique sur le lien pour activer ton compte (regarde aussi dans les spams). Ouvre-le de préférence sur cet appareil, dans ce navigateur.", true); msg.append(" ", resendBtn(email, msg)); return; }
-            toast("Bienvenue " + first + " ! Ton compte est créé."); PN.Sfx && PN.Sfx.play && PN.Sfx.play("success");
+            if (!PN.S.name) { PN.S.name = first; PN.save(true); }
+            if (!data.session) {
+              say(msg, "Presque fini, " + first + " : ouvre l'email que tu viens de recevoir et clique sur le lien pour activer ton compte (regarde aussi dans les spams). Ouvre-le de préférence sur cet appareil, dans ce navigateur.", true); msg.append(" ", resendBtn(email, msg));
+              if (opts.onPending) msg.append(h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", type: "button", text: "Explorer le site en attendant", onclick: opts.onPending })));
+              return;
+            }
+            toast("Bienvenue " + first + " ! Ton compte est créé."); PN.Sfx && PN.Sfx.play && PN.Sfx.play("success"); opts.onDone && opts.onDone();
           });
         });
       } else {
@@ -316,7 +526,7 @@
           await busyBtn(form.querySelector("button[type=submit]"), "Connexion…", async () => {
             const { error } = await sb.auth.signInWithPassword({ email, password: pw });
             if (error) { say(msg, frError(error)); if (/not confirmed/i.test(error.message || "")) msg.append(" ", resendBtn(email, msg)); return; }
-            toast("Te revoilà ! Synchronisation de ta progression…");
+            toast("Te revoilà ! Synchronisation de ta progression…"); opts.onDone && opts.onDone();
           });
         });
         forgot.addEventListener("click", async () => {
@@ -328,7 +538,7 @@
           });
         });
       }
-      wrap.replaceChildren(tabs, form,
+      wrap.replaceChildren(...(opts.head ? [opts.head] : []), tabs, form, opts.bare ? "" :
         h("ul", { class: "acc-perks" },
           h("li", { html: IC.cloud + "<span>Ta progression sur tous tes appareils, fusionnée avec celle de cet appareil.</span>" }),
           h("li", { html: IC.swords + "<span>Les défis entre joueurs et le classement.</span>" }),
@@ -371,22 +581,27 @@
     const last = h("input", { type: "text", value: meta.last_name || "", maxlength: "40", "aria-label": "Nom", autocomplete: "family-name" });
     const saveName = h("button", { class: "btn small", type: "button", text: "Enregistrer" });
     saveName.addEventListener("click", () => busyBtn(saveName, "…", async () => {
+      if (!first.value.trim() || !last.value.trim()) { toast("Le prénom et le nom sont obligatoires."); return; }
       const { error } = await sb.auth.updateUser({ data: { first_name: first.value.trim(), last_name: last.value.trim() } });
       toast(error ? frError(error) : "Nom enregistré.");
     }));
-    const pseudo = h("input", { type: "text", value: (profile && profile.pseudo) || "", maxlength: "30", minlength: "2", "aria-label": "Pseudo" });
+    const pf = pseudoField((profile && profile.pseudo) || "", profile && profile.pseudo), pseudo = pf.input;
+    pf.classList.add("acc-inline"); pf.querySelector("span").remove(); pseudo.setAttribute("aria-label", "Pseudo");
     const savePseudo = h("button", { class: "btn small", type: "button", text: "Enregistrer" });
     savePseudo.addEventListener("click", () => busyBtn(savePseudo, "…", async () => {
-      const p = pseudo.value.trim(); if (p.length < 2) { toast("Le pseudo doit faire au moins 2 caractères."); return; }
+      const p = pseudo.value.trim();
+      if (profile && p === profile.pseudo) { toast("C'est déjà ton pseudo."); return; }
+      if (!PSEUDO_RE.test(p)) { toast("Pseudo : " + PSEUDO_HELP); return; }
       const { error } = await sb.from("profiles").update({ pseudo: p }).eq("id", user.id);
-      if (!error) { profile = Object.assign(profile || {}, { pseudo: p }); }
-      toast(error ? frError(error) : "Pseudo enregistré.");
+      if (!error) { profile = Object.assign(profile || {}, { pseudo: p }); sb.auth.updateUser({ data: { pseudo: p } }).catch(() => {}); pseudo.check(); }
+      toast(error ? frError(error) : "Pseudo enregistré : « " + p + " ».");
     }));
-    if (!profile) loadProfile().then((p) => { if (p && !pseudo.value) pseudo.value = p.pseudo; });
+    if (!profile) loadProfile().then((p) => { if (p && !pseudo.value) { pseudo.value = p.pseudo; } });
     return panel(IC.user, "Profil",
+      avatarRow(),
       row("Adresse email", PN.esc(user.email || ""), null),
       row("Prénom et nom", "Privés : jamais montrés aux autres membres.", first, last, saveName),
-      row("Pseudo", "Ce que les autres joueurs voient dans les défis et le classement.", pseudo, savePseudo));
+      row("Pseudo", "Unique : c'est ce que les autres joueurs voient dans les défis et le classement.", pf, savePseudo));
   }
 
   function syncLine() {
@@ -422,9 +637,10 @@
       const go = h("button", { class: "btn danger", type: "button", text: "Supprimer définitivement" });
       go.addEventListener("click", () => busyBtn(go, "Suppression…", async () => {
         if (inp.value.trim().toUpperCase() !== "SUPPRIMER") { toast("Écris SUPPRIMER pour confirmer."); return; }
+        await removeAvatarFiles(null);
         const { error } = await sb.rpc("supprimer_mon_compte");
         if (error) { toast(frError(error)); return; }
-        ls.del(GH_KEY); await sb.auth.signOut({ scope: "local" }); close(); toast("Ton compte et ses données en ligne sont supprimés.");
+        ls.del(GH_KEY); ls.del(AV_KEY); await sb.auth.signOut({ scope: "local" }); close(); toast("Ton compte et ses données en ligne sont supprimés.");
       }));
       return [h("div", { class: "eyebrow", text: "Attention" }), h("h2", { text: "Supprimer ton compte ?" }),
         h("p", { class: "muted", text: "Ton compte, ta progression en ligne, ton pseudo et tes résultats aux défis seront effacés tout de suite, sans retour possible. La copie de ta progression sur cet appareil reste en place." }),
@@ -437,8 +653,15 @@
   }
 
   /* ================= GitHub ================= */
+  // Le code va dans un dépôt choisi par l'utilisateur (ou créé pour lui), rangé comme dans le livre :
+  // chapitre-06/6.2-compteur-de-fichier.py, gitpulse/etape-1-….py, avec des README de qualité « portfolio ».
   const gh = () => ls.get(GH_KEY, null);
-  const ghRepoName = () => (gh() && gh().repo) || "pythonnn-exercices";
+  const ghRepoName = () => (gh() && gh().repo) || null;
+  const ghSet = (patch) => { const g = Object.assign(gh() || {}, patch); ls.set(GH_KEY, g); return g; };
+  const MARK = "<!-- pythonnn -->";
+  const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
+  const unb64 = (s) => { try { return decodeURIComponent(escape(atob(String(s).replace(/\s/g, "")))); } catch (e) { return ""; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function ghApi(path, opts = {}) {
     const g = gh(); if (!g || !g.token) throw new Error("GitHub n'est pas connecté.");
     const res = await fetch("https://api.github.com" + path, Object.assign({}, opts, {
@@ -455,13 +678,19 @@
     if (g.token === token) return;
     ls.set(GH_KEY, Object.assign(g, { token }));
     fetch("https://api.github.com/user", { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" } })
-      .then((r) => (r.ok ? r.json() : null)).then((u) => { if (u && u.login) { ls.set(GH_KEY, Object.assign(gh() || {}, { login: u.login })); if (/^#compte/.test(location.hash)) PN.route(); } }).catch(() => {});
+      .then((r) => (r.ok ? r.json() : null)).then((u) => {
+        if (!u || !u.login) return;
+        const old = gh() || {};
+        // Autre compte GitHub que la dernière fois : le dépôt choisi ne lui appartient pas.
+        ls.set(GH_KEY, Object.assign(old, { login: u.login }, old.login && old.login !== u.login ? { repo: null, branch: null, dir: "", own: false } : {}));
+        if (/^#compte/.test(location.hash)) PN.route();
+      }).catch(() => {});
   }
   function afterGhReturn(session) {
     const back = ls.get("pythonnn:ghback", "#compte"); ls.del("pythonnn:ghback");
     setTimeout(() => {
       const g = gh();
-      if (g && g.token) toast("GitHub est connecté : tu peux envoyer ton code.");
+      if (g && g.token) toast(g.repo ? "GitHub est connecté : tu peux envoyer ton code." : "GitHub est connecté ! Au premier envoi, tu choisiras le dépôt où ranger ton code.");
       else if (session) toast("GitHub est relié à ton compte. Clique encore une fois sur « Connecter GitHub » pour autoriser l'envoi du code.");
       if (location.hash !== back) location.hash = back; else PN.route();
     }, 600);
@@ -474,46 +703,258 @@
     const { error } = linked ? await sb.auth.signInWithOAuth({ provider: "github", options }) : await sb.auth.linkIdentity({ provider: "github", options });
     if (error) { ls.del("pythonnn:ghback"); toast(frError(error)); }
   }
-  async function ensureRepo() {
+  async function ghLogin() {
     const g = gh(); if (!g || !g.token) throw new Error("GitHub n'est pas connecté.");
-    if (!g.login) { const u = await ghApi("/user"); g.login = u.login; ls.set(GH_KEY, g); }
-    const name = ghRepoName();
-    let repo;
-    try { repo = await ghApi("/repos/" + g.login + "/" + name); }
-    catch (e) {
-      if (e.status !== 404) throw e;
-      repo = await ghApi("/user/repos", { method: "POST", body: JSON.stringify({ name, description: "Mes exercices Python faits sur Pythonnn (pythonnn-eight.vercel.app)", auto_init: true, private: false }) });
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-    g.branch = repo.default_branch || "main"; g.repo = name; ls.set(GH_KEY, g);
+    if (!g.login) { const u = await ghApi("/user"); return ghSet({ login: u.login }); }
     return g;
   }
-  // Un seul « commit » pour un ou plusieurs fichiers.
-  async function ghCommit(files, message) {
-    const g = await ensureRepo(), base = "/repos/" + g.login + "/" + g.repo;
-    let ref;
-    for (let i = 0; i < 4; i++) { try { ref = await ghApi(base + "/git/ref/heads/" + g.branch); break; } catch (e) { if (i === 3) throw e; await new Promise((r) => setTimeout(r, 1500)); } }
-    const parent = await ghApi(base + "/git/commits/" + ref.object.sha);
-    const tree = await ghApi(base + "/git/trees", { method: "POST", body: JSON.stringify({ base_tree: parent.tree.sha, tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", content: f.content })) }) });
-    if (tree.sha === parent.tree.sha) return { g, unchanged: true };
-    const commit = await ghApi(base + "/git/commits", { method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: [ref.object.sha] }) });
-    await ghApi(base + "/git/refs/heads/" + g.branch, { method: "PATCH", body: JSON.stringify({ sha: commit.sha }) });
-    return { g, commit };
-  }
+
+  /* ----- noms des fichiers, comme dans le livre ----- */
   const pad2 = (n) => String(n).padStart(2, "0");
-  const ghPath = (c) => "section-" + pad2(c.section.n) + "/" + c.id.replace(/-/g, "_") + ".py";
-  const fileFor = (c, code) => ({ path: ghPath(c), content: "# Pythonnn · Section " + c.section.n + " · " + c.title + "\n# " + (PN.isDone(c.id) ? "Défi réussi" : "En cours") + "\n\n" + String(code || "").replace(/\s+$/, "") + "\n" });
+  const slug = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "") || "code";
+  const isProject = (s) => s.n > 15;
+  const sChals = (s) => PN.ALL.filter((x) => x.section === s);
+  const projSlug = (s) => { const m = /\(([a-z0-9-]+)\)\s*$/.exec(s.title || ""); return m ? m[1] : "projet-" + (s.n - 15); };
+  const projName = (s) => String(s.title || "").replace(/^Projet \d+\s*:\s*/, "").replace(/\s*\([a-z0-9-]+\)\s*$/, "");
+  const shortTitle = (c) => String(c.title || "").split("·").slice(1).join("·").trim() || c.title;
+  const bookNum = (c) => { const m = /(\d+\.\d+)/.exec(c.title || ""); return m ? m[1] : null; };
+  const ghDir = (g) => ((g && g.dir) || "").replace(/^\/+|\/+$/g, "");
+  const inDir = (g, p) => (ghDir(g) ? ghDir(g) + "/" : "") + p;
+  const folderOf = (s) => (isProject(s) ? projSlug(s) : "chapitre-" + pad2(s.n));
+  function relPath(c) {
+    const s = c.section;
+    if (isProject(s)) return folderOf(s) + "/etape-" + (c.ci + 1) + "-" + slug(shortTitle(c)) + ".py";
+    return folderOf(s) + "/" + (bookNum(c) || "ex" + (c.ci + 1)) + "-" + slug(shortTitle(c)) + ".py";
+  }
+  const ghPath = (c, g) => inDir(g || gh(), relPath(c));
+  const kindOf = (c) => (isProject(c.section) ? "Projet " + (c.section.n - 15) + " · étape " + (c.ci + 1) : c.type === "exercice" ? "Exercice" : c.type === "projet" ? "Projet" : "Mini-projet");
+  const chapLabel = (s) => (isProject(s) ? "Projet " + (s.n - 15) + " : " + projName(s) : "Chapitre " + s.n + " : " + s.title);
+  const fileFor = (c, code, g) => ({ path: ghPath(c, g), content:
+    "# " + c.title + "\n# Maîtriser Python · " + chapLabel(c.section) + "\n# " + (PN.isDone(c.id) ? "Statut : réussi (tous les tests automatiques passent)" : "Statut : en cours") +
+    "\n# Écrit et vérifié sur Pythonnn : https://pythonnn-eight.vercel.app/#defi-" + c.id + "\n\n" + String(code || "").replace(/\s+$/, "") + "\n" });
   const vscodeUrl = (g, path) => "https://vscode.dev/github/" + g.login + "/" + g.repo + (path ? "/blob/" + (g.branch || "main") + "/" + path : "");
   const repoUrl = (g) => "https://github.com/" + g.login + "/" + g.repo;
   function startersOf(c) { return [c.starter, window.EXTRA && window.EXTRA[c.id] && window.EXTRA[c.id].starter].filter(Boolean).map((s) => s.trim()); }
-  function allFiles() {
-    const S = PN.S, files = [];
-    PN.ALL.forEach((c) => { const code = S.code[c.id]; if (code && code.trim() && !startersOf(c).includes(code.trim())) files.push(fileFor(c, code)); });
-    const lines = ["# Mes exercices Python", "", "Code écrit sur [Pythonnn](https://pythonnn-eight.vercel.app), en suivant le livre « Maîtriser Python ».", "", "| Section | Défi | État |", "|---|---|---|"];
-    PN.ALL.forEach((c) => { const f = files.find((x) => x.path === ghPath(c)); if (f) lines.push("| " + c.section.n + " | [" + c.title.replace(/\|/g, "-") + "](" + f.path + ") | " + (PN.isDone(c.id) ? "Réussi" : "En cours") + " |"); });
-    files.push({ path: "README.md", content: lines.join("\n") + "\n" });
-    return files;
+  const hasCode = (c) => { const code = PN.S.code[c.id]; return !!(code && code.trim() && !startersOf(c).includes(code.trim())); };
+
+  /* ----- README de qualité portfolio (régénérés à chaque envoi) ----- */
+  const PARTS = [["Les bases", 1, 6], ["Le niveau intermédiaire", 7, 10], ["POO et Python avancé", 11, 15]];
+  const badge = (label, msg, color, logo) => "![" + label + "](https://img.shields.io/badge/" + encodeURIComponent(label.replace(/-/g, "--").replace(/ /g, "_")) + "-" + encodeURIComponent(msg.replace(/-/g, "--").replace(/ /g, "_")) + "-" + color + (logo ? "?logo=" + logo + "&logoColor=white" : "") + ")";
+  const bar = (k, n) => { const f = n ? Math.round((k / n) * 20) : 0; return "`" + "█".repeat(f) + "░".repeat(20 - f) + "` " + (n ? Math.round((k / n) * 100) : 0) + " %"; };
+  const plain = (t) => String(t || "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  const cell = (t) => String(t).replace(/\|/g, "-");
+  const mdLink = (text, path) => "[" + cell(text) + "](" + encodeURI(path) + ")";
+  const stat = (c) => (PN.isDone(c.id) ? "✅ réussi" : "🚧 en cours");
+  const today = () => new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+  function readmeRoot(g, has) {
+    const secs = PN.SECTIONS, all = PN.ALL;
+    const done = all.filter((c) => PN.isDone(c.id)).length;
+    const chapIn = secs.filter((s) => !isProject(s) && sChals(s).some(has)), projIn = secs.filter((s) => isProject(s) && sChals(s).some(has));
+    const chapDone = secs.filter((s) => !isProject(s) && sChals(s).every((c) => PN.isDone(c.id))).length;
+    const projDone = secs.filter((s) => isProject(s) && sChals(s).every((c) => PN.isDone(c.id))).length;
+    const nFiles = all.filter(has).length;
+    const L = [MARK, "# Python : du premier script aux projets professionnels", "",
+      badge("Python", "3.10+", "3776AB", "python") + " " + badge("défis réussis", done + "/" + all.length, "46c48a") + " " + badge("projets", projDone + "/8", "f2c84b") + " " + badge("code", "vérifié par des tests", "4f8fd6"), "",
+      "> Mon parcours pour maîtriser Python, chapitre par chapitre : " + nFiles + " programme" + (nFiles > 1 ? "s" : "") + " écrit" + (nFiles > 1 ? "s" : "") + " à la main, puis vérifié" + (nFiles > 1 ? "s" : "") + " par des tests automatiques, jusqu'à des projets complets (outil en ligne de commande, analyse de données, jeu avec IA, bot, API REST, apprentissage automatique, site web).", "",
+      "## En bref", "",
+      "| | Avancement |", "|---|---|",
+      "| Défis réussis | " + done + " / " + all.length + " " + bar(done, all.length) + " |",
+      "| Chapitres terminés | " + chapDone + " / 15 |",
+      "| Grands projets terminés | " + projDone + " / 8 |", ""];
+    if (projIn.length) {
+      L.push("## Projets", "");
+      projIn.forEach((s) => {
+        const d = sChals(s).filter((c) => PN.isDone(c.id)).length;
+        L.push("### " + mdLink(projName(s), inDirRel(g, folderOf(s)) + "/"), "", plain(s.goal), "", "Étapes réussies : **" + d + " / " + sChals(s).length + "** · " + mdLink("voir le code", inDirRel(g, folderOf(s)) + "/README.md"), "");
+      });
+    }
+    if (chapIn.length) {
+      L.push("## Exercices et mini-projets", "", "Rangés comme dans le livre : le dossier `chapitre-06` contient les exercices 6.x du chapitre 6, et chaque fichier porte le numéro de l'exercice.", "");
+      PARTS.forEach(([name, a, b]) => {
+        const ss = chapIn.filter((s) => s.n >= a && s.n <= b); if (!ss.length) return;
+        L.push("### " + name, "", "| Chapitre | Notions | Programmes |", "|---|---|---|");
+        ss.forEach((s) => {
+          const cs = sChals(s).filter(has), d = cs.filter((c) => PN.isDone(c.id)).length;
+          L.push("| " + mdLink(String(s.n), inDirRel(g, folderOf(s)) + "/") + " | " + cell(s.title) + " | " + cs.length + " (" + d + " réussi" + (d > 1 ? "s" : "") + ") |");
+        });
+        L.push("");
+      });
+    }
+    L.push("## Compétences mises en pratique", "",
+      ...[["Bases solides", "variables, conditions, boucles, listes, dictionnaires, fonctions, fichiers, gestion des erreurs, JSON et CSV", 1, 6],
+        ["Code professionnel", "code « pythonique », modules et environnements virtuels, PEP 8, tests avec pytest, débogage, bibliothèque standard", 7, 10],
+        ["Programmation objet", "classes, héritage, polymorphisme, composition, méthodes spéciales, dataclasses", 11, 13],
+        ["Python avancé", "itérateurs, générateurs, décorateurs, gestionnaires de contexte, SQL (SQLite) et API web", 14, 15],
+        ["Projets réels", "ligne de commande, analyse de données, algorithmes (A*), bot, API REST, apprentissage automatique, site web et mise en ligne", 16, 23]]
+        .filter(([, , a, b]) => secs.some((s) => s.n >= a && s.n <= b && sChals(s).some(has))).map(([t, d]) => "- **" + t + "** : " + d), "",
+      "## Lancer le code", "", "```bash", "git clone " + repoUrl(g) + ".git", "cd " + g.repo + (ghDir(g) ? "/" + ghDir(g) : ""), "python " + (chapIn.length ? relPath(sChals(chapIn[0]).find(has)) : projIn.length ? relPath(sChals(projIn[0]).find(has)) : "chapitre-01/1.1-presentation.py"), "```", "",
+      "Il faut Python 3.10 ou plus récent. Certains projets utilisent des bibliothèques externes (pytest, pygame, flask…) : le README de leur dossier l'indique.", "",
+      "## Méthode", "",
+      "Chaque programme suit le livre **« Maîtriser Python, de zéro au niveau professionnel »** et a été écrit sur [Pythonnn](https://pythonnn-eight.vercel.app), où des tests automatiques le vérifient. « ✅ réussi » signifie que tous les tests passent ; « 🚧 en cours », que le travail continue.", "",
+      "---", "", "<sub>Mis à jour le " + today() + " depuis Pythonnn.</sub>", "");
+    return L.join("\n");
   }
+  const inDirRel = (g, p) => p; // les liens d'un README sont relatifs à son dossier
+  function readmeFolder(s, has) {
+    const cs = sChals(s).filter(has), d = sChals(s).filter((c) => PN.isDone(c.id)).length;
+    const L = [MARK];
+    if (isProject(s)) {
+      L.push("# " + projName(s), "", "> " + plain(s.goal), "", "Projet " + (s.n - 15) + " du livre « Maîtriser Python ». Étapes réussies : **" + d + " / " + sChals(s).length + "**.", "", "## Étapes", "", "| Étape | Fichier | Statut |", "|---|---|---|");
+      sChals(s).forEach((c, i) => L.push("| " + (i + 1) + " · " + cell(shortTitle(c)) + " | " + (has(c) ? mdLink(relPath(c).split("/").pop(), relPath(c).split("/").pop()) : "à venir") + " | " + (has(c) ? stat(c) : "") + " |"));
+    } else {
+      L.push("# Chapitre " + s.n + " · " + s.title, "", "> " + plain(s.goal), "", "Défis réussis : **" + d + " / " + sChals(s).length + "**.", "", "| N° | Programme | Type | Statut |", "|---|---|---|---|");
+      cs.forEach((c) => L.push("| " + (bookNum(c) || "") + " | " + mdLink(shortTitle(c), relPath(c).split("/").pop()) + " | " + kindOf(c) + " | " + stat(c) + " |"));
+    }
+    const pts = ((s.lesson && s.lesson.points) || []).filter((p) => !/Chapitre 0|installe Python/i.test(p)).slice(0, 6).map((p) => "- " + String(p).replace(/\n/g, " "));
+    if (pts.length) L.push("", "## Ce que ce " + (isProject(s) ? "projet" : "chapitre") + " met en pratique", "", ...pts);
+    L.push("", "Pour lancer un programme : `python " + (cs[0] ? relPath(cs[0]).split("/").pop() : "nom-du-fichier.py") + "` depuis ce dossier.", "", "<sub>Mis à jour le " + today() + " depuis Pythonnn.</sub>", "");
+    return L.join("\n");
+  }
+  // Tous les fichiers à envoyer : code (ids donnés ou tout), plus les README à jour.
+  function buildFiles(g, ids, existing) {
+    const sent = new Set(ids ? ids : PN.ALL.filter(hasCode).map((c) => c.id));
+    const files = [];
+    PN.ALL.forEach((c) => { if (sent.has(c.id) && hasCode(c)) files.push(fileFor(c, PN.S.code[c.id], g)); });
+    const inRepo = (c) => (sent.has(c.id) && hasCode(c)) || existing.has(ghPath(c, g));
+    const touched = new Set(PN.ALL.filter((c) => sent.has(c.id)).map((c) => c.section));
+    touched.forEach((s) => files.push({ path: inDir(g, folderOf(s) + "/README.md"), content: readmeFolder(s, inRepo) }));
+    files.push({ path: inDir(g, "README.md"), content: readmeRoot(g, inRepo) });
+    return { files, count: files.filter((f) => !/README\.md$/.test(f.path)).length };
+  }
+
+  /* ----- choisir (ou créer) le dépôt ----- */
+  async function listRepos() {
+    const out = [];
+    for (let page = 1; page <= 3; page++) {
+      const r = await ghApi("/user/repos?affiliation=owner&sort=updated&per_page=100&page=" + page);
+      out.push(...r); if (r.length < 100) break;
+    }
+    return out.filter((r) => !r.archived && !r.private && (!r.permissions || r.permissions.push));
+  }
+  const freeName = (repos, base) => { const names = new Set(repos.map((r) => r.name.toLowerCase())); let n = base, i = 2; while (names.has(n.toLowerCase())) n = base + "-" + i++; return n; };
+  function pickRepo(reason) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+      const closeFn = PN.modal((close) => {
+        const box = h("div", { class: "ghp" });
+        const body = h("div", { class: "ghp-body" }, h("p", { class: "muted", text: "Chargement de tes dépôts GitHub…" }));
+        const msg = msgBox();
+        const ok = h("button", { class: "btn go", type: "button", text: "Choisir ce dépôt", disabled: true });
+        const cancel = h("button", { class: "btn ghost", type: "button", text: "Annuler", onclick: () => { close(); finish(null); } });
+        box.append(h("div", { class: "eyebrow", text: "GitHub" }), h("h2", { text: "Où ranger ton code ?" }),
+          h("p", { class: "muted", text: reason || "Choisis l'un de tes dépôts, ou crée-en un nouveau. Ton code y sera rangé comme dans le livre (chapitre-06/6.2-….py, un dossier par grand projet), avec un README soigné à montrer à un recruteur." }),
+          body, msg, h("div", { class: "actions" }, cancel, ok));
+        (async () => {
+          let repos = [];
+          try { await ghLogin(); repos = await listRepos(); }
+          catch (e) { say(msg, e.message); body.replaceChildren(); return; }
+          let choice = repos.length ? null : "__new";
+          const nameIn = h("input", { type: "text", value: freeName(repos, "python-projets"), maxlength: "60", "aria-label": "Nom du nouveau dépôt", spellcheck: "false" });
+          const dirIn = h("input", { type: "text", value: "", maxlength: "60", placeholder: "(à la racine)", "aria-label": "Dossier dans le dépôt", spellcheck: "false" });
+          const opts = h("div", { class: "ghp-list", role: "radiogroup", "aria-label": "Dépôts" });
+          const mk = (key, title, sub, extra) => {
+            const b = h("button", { type: "button", role: "radio", class: "ghp-opt" + (key === "__new" ? " new" : ""), "aria-checked": "false" },
+              h("span", { class: "ghp-ic", html: key === "__new" ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' : IC.gh }),
+              h("span", { class: "ghp-t" }, h("b", { text: title }), sub ? h("small", { text: sub }) : null), extra || null);
+            b.addEventListener("click", () => { choice = key; paint(); });
+            b.dataset.k = key; return b;
+          };
+          const newOpt = mk("__new", "Créer un nouveau dépôt", repos.length ? "Conseillé : un dépôt rien que pour ce parcours." : "Tu n'as pas encore de dépôt public : Pythonnn va en créer un pour toi.");
+          opts.append(newOpt, ...repos.map((r) => mk(r.name, r.name, (r.description ? r.description.slice(0, 70) + " · " : "") + (r.size ? "modifié " + ago(new Date(r.pushed_at || r.updated_at).getTime()) : "dépôt vide"))));
+          const newBox = h("label", { class: "acc-field ghp-field" }, h("span", { text: "Nom du nouveau dépôt" }), nameIn, h("small", { class: "muted", text: "Lettres, chiffres, - et _ (sans espace). Il sera public : c'est ta vitrine." }));
+          const dirBox = h("label", { class: "acc-field ghp-field" }, h("span", { text: "Dossier dans ce dépôt (facultatif)" }), dirIn, h("small", { class: "muted", text: "Pour ne pas mélanger avec ce qui s'y trouve déjà. Vide = à la racine." }));
+          function paint() {
+            opts.querySelectorAll(".ghp-opt").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.k === choice)));
+            const r = repos.find((x) => x.name === choice);
+            newBox.hidden = choice !== "__new"; dirBox.hidden = !r;
+            if (r && dirIn.dataset.for !== r.name) { dirIn.dataset.for = r.name; dirIn.value = r.size ? "maitriser-python" : ""; }
+            ok.disabled = !choice; ok.textContent = choice === "__new" ? "Créer le dépôt" : "Choisir ce dépôt"; say(msg, "");
+          }
+          body.replaceChildren(opts, newBox, dirBox); paint();
+          ok.onclick = () => busyBtn(ok, "Un instant…", async () => {
+            try {
+              const g = gh(); let repo, own = false, dir = "";
+              if (choice === "__new") {
+                const name = nameIn.value.trim().replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "");
+                if (!name) return say(msg, "Donne un nom à ton dépôt.");
+                if (repos.some((r) => r.name.toLowerCase() === name.toLowerCase())) return say(msg, "Tu as déjà un dépôt « " + name + " » : choisis-le dans la liste, ou change de nom.");
+                repo = await ghApi("/user/repos", { method: "POST", body: JSON.stringify({ name, description: "Mon parcours Python, des bases aux projets professionnels : exercices du livre « Maîtriser Python » et 8 grands projets, vérifiés par des tests.", homepage: "https://pythonnn-eight.vercel.app", auto_init: true, private: false, has_wiki: false }) });
+                own = true;
+                ghApi("/repos/" + g.login + "/" + name + "/topics", { method: "PUT", body: JSON.stringify({ names: ["python", "python3", "portfolio", "apprendre-python", "exercices"] }) }).catch(() => {});
+                await sleep(1200);
+              } else {
+                repo = repos.find((r) => r.name === choice);
+                dir = dirIn.value.trim().replace(/\\/g, "/").replace(/[^A-Za-z0-9._\/-]/g, "-").replace(/\/{2,}/g, "/").replace(/^\/+|\/+$/g, "");
+              }
+              ghSet({ repo: repo.name, branch: repo.default_branch || "main", dir, own });
+              close(); finish(gh());
+              toast("Ton code ira dans " + repo.name + (dir ? "/" + dir : "") + ". Tu peux changer de dépôt dans la page Compte.");
+            } catch (e) { say(msg, e.status === 422 ? "Ce nom de dépôt n'est pas accepté par GitHub (déjà pris ou invalide)." : e.message); }
+          });
+        })();
+        return [box];
+      });
+      // Fermeture par Échap ou clic à côté : on considère que c'est « Annuler ».
+      const ov = document.querySelector(".overlay:last-of-type");
+      if (ov) new MutationObserver((m, o) => { if (!ov.isConnected) { o.disconnect(); finish(null); } }).observe(document.body, { childList: true });
+      return closeFn;
+    });
+  }
+  async function ensureRepo() {
+    let g = await ghLogin();
+    if (!g.repo) { g = await pickRepo(); if (!g) { const e = new Error("cancel"); e.cancel = true; throw e; } }
+    try { const r = await ghApi("/repos/" + g.login + "/" + g.repo); if (r.default_branch && r.default_branch !== g.branch) g = ghSet({ branch: r.default_branch }); }
+    catch (e) {
+      if (e.status !== 404) throw e;
+      ghSet({ repo: null });
+      g = await pickRepo("Le dépôt « " + g.repo + " » est introuvable (supprimé ou renommé ?). Choisis-en un autre.");
+      if (!g) { const e2 = new Error("cancel"); e2.cancel = true; throw e2; }
+    }
+    return g;
+  }
+  async function existingPaths(base, treeSha) {
+    try { const t = await ghApi(base + "/git/trees/" + treeSha + "?recursive=1"); return new Set((t.tree || []).filter((x) => x.type === "blob").map((x) => x.path)); }
+    catch (e) { return new Set(); }
+  }
+  // Un seul « commit » pour tous les fichiers (code + README).
+  async function ghCommit(ids, message) {
+    const g = await ensureRepo(), base = "/repos/" + g.login + "/" + g.repo;
+    let ref = null;
+    for (let i = 0; i < 4 && !ref; i++) {
+      try { ref = await ghApi(base + "/git/ref/heads/" + g.branch); }
+      catch (e) {
+        if (e.status === 409 || (e.status === 404 && i === 1)) {
+          // Dépôt vide : on crée le premier fichier (le README) pour pouvoir ensuite tout envoyer d'un coup.
+          const first = buildFiles(g, ids, new Set()).files.find((f) => f.path === inDir(g, "README.md"));
+          await ghApi(base + "/contents/" + encodeURI(first.path), { method: "PUT", body: JSON.stringify({ message: "Pythonnn : premier envoi", content: b64(first.content) }) }).catch(() => {});
+        }
+        if (i === 3) throw e; await sleep(1200);
+      }
+    }
+    const parent = await ghApi(base + "/git/commits/" + ref.object.sha);
+    const existing = await existingPaths(base, parent.tree.sha);
+    let { files, count } = buildFiles(g, ids, existing);
+    // Ne jamais écraser un README écrit par quelqu'un d'autre que Pythonnn.
+    let skipped = 0;
+    if (!g.own) {
+      const foreign = await Promise.all(files.filter((f) => /README\.md$/.test(f.path) && existing.has(f.path)).map(async (f) => {
+        try { const r = await ghApi(base + "/contents/" + encodeURI(f.path) + "?ref=" + encodeURIComponent(g.branch)); return unb64(r.content).includes(MARK) ? null : f.path; } catch (e) { return null; }
+      }));
+      const bad = new Set(foreign.filter(Boolean)); skipped = bad.size;
+      if (bad.size) files = files.filter((f) => !bad.has(f.path));
+    }
+    if (!files.length) return { g, unchanged: true, count: 0, skipped };
+    const tree = await ghApi(base + "/git/trees", { method: "POST", body: JSON.stringify({ base_tree: parent.tree.sha, tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", content: f.content })) }) });
+    if (tree.sha === parent.tree.sha) return { g, unchanged: true, count, skipped };
+    const commit = await ghApi(base + "/git/commits", { method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: [ref.object.sha] }) });
+    await ghApi(base + "/git/refs/heads/" + g.branch, { method: "PATCH", body: JSON.stringify({ sha: commit.sha }) });
+    return { g, commit, count, skipped };
+  }
+  const ghFail = (e) => { if (!e || !e.cancel) toast((e && e.message) || "Envoi impossible."); };
+  const skipNote = (r) => (r.skipped ? " (ton README existant n'a pas été touché)" : "");
 
   function ghPanel() {
     const g = gh();
@@ -521,24 +962,24 @@
     if (!g || !g.token) {
       const b = h("button", { class: "btn small go", type: "button", html: IC.gh + "Connecter GitHub" });
       b.addEventListener("click", connectGitHub);
-      rows.push(row("Envoyer ton code sur GitHub", "Relie ton compte GitHub pour enregistrer ton code dans un dépôt public (ton portfolio), défi par défi ou tout d'un coup. Il te faut un compte GitHub (gratuit).", b));
+      rows.push(row("Envoyer ton code sur GitHub", "Relie ton compte GitHub pour enregistrer ton code dans le dépôt de ton choix (ou un nouveau), rangé comme dans le livre, avec un README prêt à montrer à un recruteur. Il te faut un compte GitHub (gratuit).", b));
     } else {
-      const repoIn = h("input", { type: "text", value: ghRepoName(), maxlength: "60", "aria-label": "Nom du dépôt", pattern: "[A-Za-z0-9._-]+" });
-      repoIn.addEventListener("change", () => { const v = repoIn.value.trim().replace(/[^A-Za-z0-9._-]/g, "-") || "pythonnn-exercices"; repoIn.value = v; ls.set(GH_KEY, Object.assign(gh() || {}, { repo: v, branch: null })); toast("Dépôt choisi : " + v); });
+      const change = h("button", { class: "btn small", type: "button", html: IC.gh + (g.repo ? "Changer de dépôt" : "Choisir le dépôt") });
+      change.addEventListener("click", async () => { try { await ghLogin(); const r = await pickRepo(); if (r) PN.route(); } catch (e) { ghFail(e); } });
       const all = h("button", { class: "btn small go", type: "button", html: IC.gh + "Envoyer tout mon code" });
       all.addEventListener("click", () => busyBtn(all, "Envoi…", async () => {
-        try { const files = allFiles(); const r = await ghCommit(files, "Pythonnn : mise à jour de " + (files.length - 1) + " fichier(s)"); toast(r.unchanged ? "Rien de nouveau : ton dépôt est déjà à jour." : (files.length - 1) + " fichier(s) envoyé(s) sur GitHub."); PN.route(); }
-        catch (e) { toast(e.message); }
+        try { const r = await ghCommit(null, "Pythonnn : mise à jour de mon parcours Python"); toast(r.unchanged ? "Rien de nouveau : ton dépôt est déjà à jour." : r.count + " programme" + (r.count > 1 ? "s" : "") + " envoyé" + (r.count > 1 ? "s" : "") + " sur GitHub, avec les README à jour" + skipNote(r) + "."); PN.route(); }
+        catch (e) { ghFail(e); }
       }));
       const off = h("button", { class: "btn small ghost", type: "button", text: "Déconnecter GitHub" });
       off.addEventListener("click", () => { ls.del(GH_KEY); toast("GitHub est déconnecté de cet appareil. Pour retirer complètement l'accès : GitHub, Settings, Applications."); PN.route(); });
-      const links = g.login ? h("div", { class: "acc-links" },
-        h("a", { class: "btn small ghost", href: repoUrl({ login: g.login, repo: ghRepoName() }), target: "_blank", rel: "noopener", html: IC.gh + "Voir le dépôt" }),
-        h("a", { class: "btn small ghost", href: vscodeUrl({ login: g.login, repo: ghRepoName() }), target: "_blank", rel: "noopener", html: IC.vscode + "Ouvrir dans VS Code (navigateur)" }),
-        h("a", { class: "btn small ghost", href: "vscode://vscode.git/clone?url=" + encodeURIComponent(repoUrl({ login: g.login, repo: ghRepoName() }) + ".git"), html: IC.vscode + "Cloner dans VS Code (ordinateur)" })) : null;
+      const links = g.login && g.repo ? h("div", { class: "acc-links" },
+        h("a", { class: "btn small ghost", href: repoUrl(g) + (ghDir(g) ? "/tree/" + (g.branch || "main") + "/" + ghDir(g) : ""), target: "_blank", rel: "noopener", html: IC.gh + "Voir le dépôt" }),
+        h("a", { class: "btn small ghost", href: vscodeUrl(g), target: "_blank", rel: "noopener", html: IC.vscode + "Ouvrir dans VS Code (navigateur)" }),
+        h("a", { class: "btn small ghost", href: "vscode://vscode.git/clone?url=" + encodeURIComponent(repoUrl(g) + ".git"), html: IC.vscode + "Cloner dans VS Code (ordinateur)" })) : null;
       rows.push(row("Compte GitHub", g.login ? "Connecté en tant que <b>" + PN.esc(g.login) + "</b> sur cet appareil." : "Connecté.", off));
-      rows.push(row("Dépôt", "Créé automatiquement au premier envoi s'il n'existe pas. Chaque défi va dans <code>section-XX/</code>.", repoIn));
-      rows.push(row("Tout envoyer", "Envoie le code de tous tes défis commencés, avec un README qui les liste.", all));
+      rows.push(row("Dépôt", g.repo ? "Ton code va dans <b>" + PN.esc((g.login ? g.login + "/" : "") + g.repo + (ghDir(g) ? "/" + ghDir(g) : "")) + "</b>, rangé comme dans le livre : <code>chapitre-06/6.2-….py</code>, un dossier par grand projet (<code>gitpulse/</code>, <code>neon-escape/</code>…)." : "Pas encore choisi : tu choisiras l'un de tes dépôts, ou en créeras un, au premier envoi.", change));
+      rows.push(row("Tout envoyer", "Envoie le code de tous tes défis commencés en un seul « commit », avec un README de présentation (avancement, projets, compétences) et un README par dossier.", all));
       if (links) rows.push(h("div", { class: "set-row" }, links));
     }
     return panel(IC.gh, "GitHub et VS Code", ...rows,
@@ -551,25 +992,29 @@
     const ghBtn = h("button", { class: "btn small ghost", type: "button", title: "Enregistrer ce code dans ton dépôt GitHub", html: IC.gh + "GitHub" });
     const vsBtn = h("button", { class: "btn small ghost", type: "button", title: "Ouvrir ce code dans VS Code", html: IC.vscode + "VS Code" });
     actions.after(h("div", { class: "acc-coderow" }, h("span", { class: "muted", text: "Ton code :" }), ghBtn, vsBtn));
+    const keep = () => { const code = getCode(); if (code && code.trim()) { PN.S.code[c.id] = code; PN.save(true); } };
     ghBtn.addEventListener("click", async () => {
       const g = gh();
       if (!user || !g || !g.token) { toast(user ? "Connecte d'abord GitHub (page Compte)." : "Crée un compte (gratuit) puis connecte GitHub pour enregistrer ton code."); if (user) connectGitHub(); else location.hash = "#compte"; return; }
+      keep();
+      if (!hasCode(c)) { toast("Écris d'abord ton code : le code de départ n'est pas envoyé."); return; }
       await busyBtn(ghBtn, "Envoi…", async () => {
-        try { const r = await ghCommit([fileFor(c, getCode())], "Pythonnn : " + c.title); toast(r.unchanged ? "Déjà à jour sur GitHub." : "Enregistré sur GitHub : " + r.g.repo + "/" + ghPath(c)); }
-        catch (e) { toast(e.message); }
+        try { const r = await ghCommit([c.id], "Pythonnn : " + c.title); toast(r.unchanged ? "Déjà à jour sur GitHub." : "Enregistré sur GitHub : " + r.g.repo + "/" + ghPath(c, r.g) + skipNote(r)); }
+        catch (e) { ghFail(e); }
       });
     });
     vsBtn.addEventListener("click", async () => {
       const g = gh(), code = getCode();
-      if (user && g && g.token) {
+      if (user && g && g.token && g.repo) {
+        keep();
         const w = window.open("about:blank", "_blank");
-        try { const r = await ghCommit([fileFor(c, code)], "Pythonnn : " + c.title); const url = vscodeUrl(r.g, ghPath(c)); if (w) w.location = url; else location.href = url; }
-        catch (e) { if (w) w.close(); toast(e.message); }
+        try { const r = await ghCommit(hasCode(c) ? [c.id] : [], "Pythonnn : " + c.title); const url = vscodeUrl(r.g, hasCode(c) ? ghPath(c, r.g) : ""); if (w) w.location = url; else location.href = url; }
+        catch (e) { if (w) w.close(); ghFail(e); }
         return;
       }
       try { await navigator.clipboard.writeText(code); } catch (e) {}
       window.open("https://vscode.dev/", "_blank", "noopener");
-      toast("Code copié. Dans VS Code : Fichier, Nouveau fichier, puis colle (Ctrl+V). Connecte GitHub pour l'ouvrir directement.");
+      toast(user && g && g.token ? "Code copié. Choisis d'abord ton dépôt (bouton GitHub) pour ouvrir ton code directement dans VS Code." : "Code copié. Dans VS Code : Fichier, Nouveau fichier, puis colle (Ctrl+V). Connecte GitHub pour l'ouvrir directement.");
     });
   });
 
@@ -579,7 +1024,7 @@
   const pseudoOf = (map, id) => (map[id] && map[id].pseudo) || "Joueur";
   async function profilesFor(ids) {
     ids = [...new Set(ids.filter(Boolean))]; if (!ids.length) return {};
-    const { data } = await sb.from("profiles").select("id,pseudo,rating").in("id", ids);
+    const { data } = await selProfiles("id,pseudo,rating", (q) => q.in("id", ids));
     return Object.fromEntries((data || []).map((p) => [p.id, p]));
   }
   const side = (d) => (d.creator === user.id ? "c" : "o"), other = (d) => (d.creator === user.id ? "o" : "c");
@@ -624,7 +1069,7 @@
         const [m, o, b] = await Promise.all([
           sb.from("duels").select("*").or("creator.eq." + user.id + ",opponent.eq." + user.id).order("created_at", { ascending: false }).limit(40),
           sb.from("duels").select("*").eq("status", "open").eq("is_public", true).neq("creator", user.id).order("created_at", { ascending: false }).limit(30),
-          sb.from("profiles").select("id,pseudo,rating,wins,losses,draws").order("rating", { ascending: false }).limit(60),
+          selProfiles("id,pseudo,rating,wins,losses,draws", (q) => q.order("rating", { ascending: false }).limit(60)),
         ]);
         const err = m.error || o.error || b.error; if (err) throw err;
         const P = await profilesFor([].concat(m.data, o.data).flatMap((d) => [d.creator, d.opponent]));
@@ -670,7 +1115,7 @@
     function renderBoard(list) {
       const played = list.filter((p) => p.wins + p.losses + p.draws > 0 || p.id === user.id).slice(0, 20);
       const t = h("ol", { class: "duel-board" }, played.map((p, i) => h("li", { class: p.id === user.id ? "me" : "" },
-        h("span", { class: "rk", text: String(i + 1) }), h("b", { text: p.pseudo }), h("span", { class: "muted", text: p.wins + " V · " + p.draws + " N · " + p.losses + " D" }), h("span", { class: "elo", text: String(p.rating) }))));
+        h("span", { class: "rk", text: String(i + 1) }), avatarEl(p.avatar_url, p.pseudo, "sm"), h("b", { text: p.pseudo }), h("span", { class: "muted", text: p.wins + " V · " + p.draws + " N · " + p.losses + " D" }), h("span", { class: "elo", text: String(p.rating) }))));
       board.replaceChildren(h("h2", { html: IC.trophy + "Classement" }), played.length ? t : h("p", { class: "muted", text: "Pas encore de partie jouée." }));
     }
     load();

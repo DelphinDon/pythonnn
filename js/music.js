@@ -96,6 +96,7 @@
     try { await audio.play(); } catch (e) {}
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: "Ma musique · Pythonnn" });
+      cover(t.id).then((u) => { if (u && current === i) try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: "Ma musique · Pythonnn", artwork: [{ src: u, sizes: "512x512" }] }); } catch (e) {} });
     }
     emit();
   }
@@ -130,8 +131,58 @@
     } catch (e) {}
   }
 
+  /* Pochette intégrée au fichier (MP3 : ID3v2 APIC ; M4A : atome covr ; FLAC : bloc PICTURE). null s'il n'y en a pas. */
+  const covers = new Map();
+  function u32(b, i) { return ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0; }
+  function findCover(b) {
+    const mime = (o) => (b[o] === 0x89 && b[o + 1] === 0x50 ? "image/png" : "image/jpeg");
+    if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) { // ID3v2
+      const ver = b[3], size = ((b[6] & 127) << 21) | ((b[7] & 127) << 14) | ((b[8] & 127) << 7) | (b[9] & 127);
+      let i = 10; if (b[5] & 0x40) i += ver === 4 ? ((b[10] & 127) << 21 | (b[11] & 127) << 14 | (b[12] & 127) << 7 | (b[13] & 127)) : u32(b, 10) + 4;
+      while (i + 10 < Math.min(b.length, size + 10)) {
+        const id = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+        const fs = ver === 4 ? ((b[i + 4] & 127) << 21 | (b[i + 5] & 127) << 14 | (b[i + 6] & 127) << 7 | (b[i + 7] & 127)) : u32(b, i + 4);
+        if (!/^[A-Z0-9]{4}$/.test(id) || !fs) break;
+        if (id === "APIC") {
+          let j = i + 10; const enc = b[j++]; while (j < i + 10 + fs && b[j] !== 0) j++; j++; j++; // type MIME, type d'image
+          if (enc === 1 || enc === 2) { while (j + 1 < i + 10 + fs && !(b[j] === 0 && b[j + 1] === 0)) j += 2; j += 2; } else { while (j < i + 10 + fs && b[j] !== 0) j++; j++; }
+          return { start: j, end: i + 10 + fs, type: mime(j) };
+        }
+        i += 10 + fs;
+      }
+      return null;
+    }
+    if (b[0] === 0x66 && b[1] === 0x4c && b[2] === 0x61 && b[3] === 0x43) { // FLAC
+      let i = 4;
+      while (i + 4 < b.length) {
+        const last = b[i] & 128, type = b[i] & 127, len = (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
+        if (type === 6) { let j = i + 8; const ml = u32(b, j); j += 4; const mt = new TextDecoder().decode(b.subarray(j, j + ml)); j += ml; j += 4 + u32(b, j); j += 16; const dl = u32(b, j); j += 4; return { start: j, end: j + dl, type: mt || mime(j) }; }
+        if (last) break; i += 4 + len;
+      }
+      return null;
+    }
+    for (let i = 4; i < b.length - 16; i++) { // M4A : …covr….data + 8 octets
+      if (b[i] === 0x63 && b[i + 1] === 0x6f && b[i + 2] === 0x76 && b[i + 3] === 0x72 && b[i + 8] === 0x64 && b[i + 9] === 0x61 && b[i + 10] === 0x74 && b[i + 11] === 0x61) {
+        const len = u32(b, i + 4) - 16, st = i + 20; return { start: st, end: st + len, type: mime(st) };
+      }
+    }
+    return null;
+  }
+  async function cover(id) {
+    if (covers.has(id)) return covers.get(id);
+    const p = (async () => {
+      try {
+        const rec = await tx("readonly", (s) => reqP(s.get(id))); if (!rec || !rec.blob) return null;
+        const head = new Uint8Array(await rec.blob.slice(0, Math.min(rec.blob.size, 3 * 1048576)).arrayBuffer());
+        const c = findCover(head); if (!c || c.end <= c.start || c.end > head.length) return null;
+        return URL.createObjectURL(new Blob([head.subarray(c.start, c.end)], { type: c.type }));
+      } catch (e) { return null; }
+    })();
+    covers.set(id, p); return p;
+  }
+
   const api = {
-    error: null,
+    error: null, cover,
     load, add, remove, rename,
     subscribe(fn) { subs.add(fn); fn(api.snapshot()); return () => subs.delete(fn); },
     snapshot() {

@@ -25,9 +25,11 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 - **Application installable** sur ordinateur, Android et iPhone, utilisable hors ligne une fois chargée.
 - **Tableau de bord** avec la courbe « Régularité » (30 ou 90 jours, survol pour le détail, tableau des données).
 - **Journal d'apprentissage** pour noter difficultés et victoires.
-- **Comptes (facultatifs)** : prénom, nom, email et mot de passe ; la progression (défis, code, journal, flamme, réglages) est synchronisée sur tous les appareils et fusionnée proprement avec celle déjà présente. Le site reste entièrement utilisable sans compte.
+- **Écran d'accueil** à la première visite : créer un compte, se connecter ou continuer sans compte.
+- **Comptes (facultatifs)** : prénom, nom, pseudo unique (vérifié en direct), email et mot de passe (8 caractères minimum, adresse confirmée par email), photo de profil facultative recadrée dans le navigateur ; la progression (défis, code, journal, flamme, réglages) est synchronisée sur tous les appareils et fusionnée proprement avec celle déjà présente. Le site reste entièrement utilisable sans compte.
 - **Défis entre joueurs** : 15 problèmes préparés (3 niveaux), chacun joue sa partie quand il veut comme aux échecs par correspondance, chrono mesuré par le serveur, pénalité par essai raté, classement Elo, invitation par lien et revanche ; on découvre le code de l'adversaire à la fin.
-- **GitHub et VS Code** : un clic envoie le code d'un défi (ou de tous) dans son dépôt GitHub public, et « VS Code » l'ouvre directement dans vscode.dev.
+- **GitHub et VS Code** : au premier envoi, on choisit l'un de ses dépôts (ou on en crée un) ; le code y est rangé comme dans le livre (`chapitre-06/6.2-….py`, un dossier par grand projet : `gitpulse/`, `neon-escape/`…) avec un README de présentation prêt pour un recruteur, et « VS Code » l'ouvre directement dans vscode.dev.
+- **Lecteur plein écran** pour la musique et le podcast : fond animé tiré de la jaquette (une par épisode, pochette du fichier pour la musique), visualiseur, grandes commandes.
 - **Git & GitHub, facultatif et adapté à chacun** : trois méthodes au choix (dans le navigateur, GitHub Desktop, terminal), et dans chaque section les étapes de la méthode choisie.
 - **Ma musique de travail** : chacun ajoute ses propres morceaux depuis son ordinateur ou son téléphone (gardés dans le navigateur), avec un minuteur de concentration. Le lecteur se réduit en une petite bulle et se rouvre d'un geste.
 - **Le livre à télécharger** (PDF), directement depuis la page d'accueil.
@@ -61,13 +63,15 @@ pythonnn/
 ├── css/style.css           # le design (thème sombre)
 ├── css/podcast.css         # le design de la page Podcast et de son lecteur
 ├── css/comptes.css         # le design des comptes et des défis entre joueurs
+├── css/design.css          # le design v2 (fond animé, cartes, lecteurs, plein écran)
 └── js/
     ├── app.js              # l'application : vues, progression, journal, musique
     ├── runner.js           # lance Python en arrière-plan (avec délai max)
     ├── py-worker.js        # charge Pyodide dans un Web Worker
     ├── harness.py          # le correcteur : exécute le code et les tests
     ├── music.js            # le lecteur de musique (IndexedDB)
-    ├── podcast.js          # le podcast : liste des épisodes, lecteur, hors ligne
+    ├── podcast.js          # le podcast : liste des épisodes, jaquettes, lecteur, hors ligne
+    ├── lecteur.js          # le lecteur plein écran (musique et podcast)
     ├── comptes.js          # comptes Supabase, synchronisation, défis entre joueurs, GitHub
     └── data/
         ├── sections-1.js   # sections 1 à 10 (chapitres 1 à 10)
