@@ -1,11 +1,12 @@
 /* Pythonnn — service worker : rend le site installable et utilisable hors ligne.
    - Fichiers du site : réseau d'abord (toujours la dernière version), copie de secours hors ligne.
    - Bibliothèques des CDN (versions figées) : cache d'abord, téléchargées une seule fois. */
-const VERSION = "pythonnn-v5-cpt-pod-d2";
+const VERSION = "pythonnn-v6-atelier-va";
 const SHELL = [
   "./", "index.html", "css/style.css", "favicon.svg", "manifest.webmanifest", "img/fond.svg", "img/fond-clair.svg", "img/icon-192.png",
   "js/app.js", "js/runner.js", "js/py-worker.js", "js/harness.py", "js/music.js", "js/podcast.js", "css/podcast.css",
   "js/data/sections-1.js", "js/data/sections-2.js", "js/data/sections-3.js", "js/data/sections-4.js", "js/data/extra.js", "js/comptes.js", "js/data/duels.js", "css/comptes.css", "js/lecteur.js", "css/design.css",
+  "js/atelier.js", "js/data/revisions.js", "css/atelier.css", "css/ecran.css",
 ];
 const CDN = /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 
@@ -23,7 +24,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.open("pythonnn-cdn").then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
-  if (url.origin !== location.origin || url.pathname.endsWith(".pdf") || url.pathname.includes("/audio/")) return;
+  if (url.origin !== location.origin || url.pathname.startsWith("/_vercel/") || url.pathname.endsWith(".pdf") || url.pathname.includes("/audio/")) return;
   e.respondWith(fetch(req).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
     return res;

@@ -219,6 +219,11 @@
       ["d", "r", "g"].forEach((x) => { if (a[x] || b[x]) m[x] = Math.max(+a[x] || 0, +b[x] || 0) || 1; });
       out.days[k] = m;
     }
+    out.fc = Object.assign({}, O.fc);
+    for (const k in N.fc || {}) if (!out.fc[k] || (N.fc[k].t || 0) >= (out.fc[k].t || 0)) out.fc[k] = N.fc[k];
+    out.qz = Object.assign({}, O.qz);
+    for (const k in N.qz || {}) if (!out.qz[k] || (N.qz[k].b || 0) >= (out.qz[k].b || 0)) out.qz[k] = N.qz[k];
+    out.qzErr = Object.assign({}, N.qzErr || O.qzErr);
     out.jdel = Object.assign({}, O.jdel, N.jdel);
     const J = {};
     (O.journal || []).concat(N.journal || []).forEach((e) => { if (e && e.id && !out.jdel[e.id]) J[e.id] = e; }); // N après O : N gagne
@@ -735,7 +740,7 @@
     "\n# Écrit et vérifié sur Pythonnn : https://pythonnn-eight.vercel.app/#defi-" + c.id + "\n\n" + String(code || "").replace(/\s+$/, "") + "\n" });
   const vscodeUrl = (g, path) => "https://vscode.dev/github/" + g.login + "/" + g.repo + (path ? "/blob/" + (g.branch || "main") + "/" + path : "");
   const repoUrl = (g) => "https://github.com/" + g.login + "/" + g.repo;
-  function startersOf(c) { return [c.starter, window.EXTRA && window.EXTRA[c.id] && window.EXTRA[c.id].starter].filter(Boolean).map((s) => s.trim()); }
+  function startersOf(c) { const X = window.EXTRA && window.EXTRA[c.id]; return [c.starter, X && X.starter, X && X.prev].filter(Boolean).map((s) => s.trim()); }
   const hasCode = (c) => { const code = PN.S.code[c.id]; return !!(code && code.trim() && !startersOf(c).includes(code.trim())); };
 
   /* ----- README de qualité portfolio (régénérés à chaque envoi) ----- */

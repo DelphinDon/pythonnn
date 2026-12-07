@@ -30,9 +30,11 @@
      noms exigés, notions à maîtriser et pages du livre. Le livre, lui, garde son code de départ. */
   const EXTRA = window.EXTRA || {};
   const START = (c) => (EXTRA[c.id] && EXTRA[c.id].starter) || c.starter;
+  const FILE = (c) => (EXTRA[c.id] && EXTRA[c.id].file) || c.id.replace("-", "_") + ".py";
 
   /* ---------- icônes ---------- */
   const I = {
+    atelier: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/></svg>',
     podcast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>',
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
     path: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg>',
@@ -117,6 +119,10 @@
       level: [[392, 0, 0.12], [523.25, 0.1, 0.12], [659.25, 0.2, 0.12], [783.99, 0.3, 0.12], [1046.5, 0.42, 0.7, "triangle", 0.5], [1567.98, 0.42, 0.7, "sine", 0.15]],
       hint: [[880, 0, 0.18, "sine", 0.28], [1174.66, 0.08, 0.28, "sine", 0.2]],
       tap: [[740, 0, 0.07, "sine", 0.22]],
+      flip: [[520, 0, 0.05, "sine", 0.16], [780, 0.035, 0.07, "sine", 0.12]],
+      good: [[659.25, 0, 0.1, "sine", 0.34], [987.77, 0.07, 0.2, "sine", 0.28]],
+      bad: [[233.08, 0, 0.2, "triangle", 0.38, 196]],
+      combo: [[659.25, 0, 0.08, "sine", 0.3], [830.61, 0.06, 0.08, "sine", 0.3], [987.77, 0.12, 0.08, "sine", 0.3], [1318.5, 0.18, 0.3, "sine", 0.26]],
       timer: [[880, 0, 0.2, "sine", 0.4], [880, 0.25, 0.2, "sine", 0.4], [1174.66, 0.5, 0.45, "sine", 0.4]],
     };
     function note(a, out, f, t, d, type, g, f2) {
@@ -277,7 +283,7 @@
   checkStreak();
 
   /* ---------- en-tête ---------- */
-  const NAV = [["accueil", "Accueil", I.home], ["parcours", "Parcours", I.path], ["journal", "Journal", I.book], ["podcast", "Podcast", I.podcast], ["git", "Git", I.git], ["musique", "Musique", I.music]];
+  const NAV = [["accueil", "Accueil", I.home], ["parcours", "Parcours", I.path], ["atelier", "Atelier", I.atelier], ["podcast", "Podcast", I.podcast], ["musique", "Musique", I.music]];
   $("#nav").append(...NAV.map(([id, label, icon]) => h("a", { href: "#" + id, "data-v": id, html: icon + "<span>" + label + "</span>" })));
   $(".top-stats").append(h("a", { class: "icon-btn gear", href: "#parametres", "data-v": "parametres", title: "Paramètres", "aria-label": "Paramètres", html: I.gear }));
   let lastXp = null, justUnlocked = null;
@@ -380,6 +386,7 @@
       ["Combien ça coûte ?", "Rien. Le site et le livre en PDF sont gratuits, sans publicité et sans compte à créer."],
       ["Faut-il installer quelque chose ?", "Non pour commencer : Python s'exécute directement dans ton navigateur (environ 10 Mo téléchargés au premier défi). Pour les projets, le livre explique comment installer Python et VS Code sur ton ordinateur."],
       ["Comment mes réponses sont-elles corrigées ?", "Chaque défi a des tests automatiques. Quand tu cliques sur « Vérifier », ton code est exécuté et comparé aux résultats attendus. En cas d'erreur, le site t'explique le problème en français."],
+      ["À quoi sert l'onglet Atelier ?", "Il réunit tout ce qui aide à retenir et à montrer son travail : les <b>cartes de révision</b> (elles reviennent juste avant que tu les oublies : demain, puis dans 3, 7, 14 et 30 jours), les <b>quiz</b> (un par section avec 3 étoiles à gagner, un quiz mélangé, un contre-la-montre et tes erreurs à retravailler), ton <b>journal</b> et le guide <b>Git</b>. Cinq minutes de cartes par jour suffisent."],
       ["Je suis bloqué sur un défi, que faire ?", "Ouvre les indices, un par un. Après trois essais, une solution possible devient consultable. Note ton blocage dans le journal : relire ses difficultés résolues est très motivant."],
       ["Où sont enregistrés mes progrès ?", "Uniquement dans ton navigateur, sur ton appareil. Pour changer d'appareil, utilise « Exporter ma progression » dans les Paramètres (roue dentée en haut), puis « Importer » sur l'autre appareil."],
       ["Comment marche la flamme ?", "Chaque jour, ta flamme commence éteinte et se rallume dès que tu réussis un défi. Le chiffre à côté compte tes jours d'affilée. Après 10 jours, elle devient plus intense ; après 20 jours, elle se déchaîne."],
@@ -412,7 +419,7 @@
     const bloc = (titre, paras) => h("div", { class: "panel legal" }, h("h2", { text: titre }), paras.map((p) => h("p", { html: p })));
     return h("section", { class: "view" },
       h("div", null, h("div", { class: "eyebrow", text: "Informations" }), h("h1", { style: "margin-top:6px", text: "Mentions légales et confidentialité" }),
-        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "En bref : le compte est facultatif, pas de cookie publicitaire, pas de mesure d'audience. Sans compte, tes progrès restent sur ton appareil." })),
+        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "En bref : le compte est facultatif, pas de cookie, une mesure d'audience anonyme. Sans compte, tes progrès restent sur ton appareil." })),
       bloc("Éditeur", ["Pythonnn est un projet éducatif personnel et non commercial, proposé gratuitement."]),
       bloc("Hébergement", ["Le site est hébergé par Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis (vercel.com)."]),
       bloc("Tes données", [
@@ -437,7 +444,7 @@
         "Si tu utilises un compte, le site échange des données avec Supabase (connexion et synchronisation) et, si tu le demandes, avec GitHub.",
         "L'hébergeur peut conserver des journaux techniques (adresse IP, date, page demandée) pour la sécurité du service.",
       ]),
-      bloc("Cookies", ["Pythonnn n'utilise aucun cookie publicitaire ni outil de mesure d'audience. Si tu te connectes, ta session est gardée dans le stockage local du navigateur, uniquement pour rester connecté. Aucun bandeau de consentement n'est donc nécessaire."]),
+      bloc("Mesure d'audience et cookies", ["Pythonnn utilise <b>Vercel Web Analytics</b>, une mesure d'audience <b>anonyme et sans cookie</b> : elle compte les pages vues, le pays, le type d'appareil et le site d'où tu viens, sans t'identifier ni te suivre d'un site à l'autre (les visiteurs ne sont distingués que par une empreinte calculée par Vercel et effacée chaque jour). Ni ton code, ni tes réponses, ni ton compte n'y figurent. Pythonnn n'utilise aucun cookie publicitaire. Si tu te connectes, ta session est gardée dans le stockage local du navigateur, uniquement pour rester connecté. Aucun bandeau de consentement n'est donc nécessaire."]),
       bloc("Propriété intellectuelle", ["Les textes, exercices et le livre « Maîtriser Python » sont mis à disposition pour un usage personnel et éducatif. Le code que tu écris t'appartient."]),
       h("p", { class: "muted", style: "font-size:0.8667rem", text: "Dernière mise à jour : décembre 2026." }));
   }
@@ -469,6 +476,7 @@
         ] : [h("h2", { text: "Bravo, tu as terminé les " + NB_SECTIONS + " sections !" }), h("p", { class: "muted", text: "Ton portfolio est en ligne : partage-le ! Relis ton journal pour mesurer le chemin parcouru." })]));
     v.append(hero);
     const sc = streakCard(); if (sc) v.append(sc);
+    if (PN.atelierHome) { const rc = PN.atelierHome(); if (rc) v.append(rc); } // carte « Révision du jour » (js/atelier.js)
     v.append(h("div", { class: "panel book-panel" },
       h("div", { class: "book-cover", "aria-hidden": "true", html: '<span>Maîtriser</span><b>Python</b><i></i>' }),
       h("div", { class: "book-info" },
@@ -1013,7 +1021,7 @@
 
     // Éditeur
     const host = h("div", { class: "editor-host" });
-    const initial = S.code[c.id] != null && S.code[c.id] !== c.starter ? S.code[c.id] : START(c); // l'ancien code de départ jamais modifié est remplacé
+    const initial = S.code[c.id] != null && S.code[c.id] !== c.starter && S.code[c.id] !== (EXTRA[c.id] && EXTRA[c.id].prev) ? S.code[c.id] : START(c); // l'ancien code de départ jamais modifié est remplacé
     let editor = null, fallback = null;
     const getCode = () => (editor ? editor.getValue() : fallback.value);
     const setCode = (t) => (editor ? editor.setValue(t) : (fallback.value = t));
@@ -1024,7 +1032,7 @@
     const checkBtn = h("button", { class: "btn go", type: "button", html: I.check + "Vérifier" });
     const resetBtn = h("button", { class: "btn small ghost", type: "button", text: "Réinitialiser" });
     const editorPanel = h("div", { class: "panel editor-panel" },
-      h("div", { class: "editor-top" }, h("div", { class: "dots", html: "<i></i><i></i><i></i>" }), h("span", { class: "file", text: c.id.replace("-", "_") + ".py" }), h("div", { class: "spacer" }), h("span", { class: "engine", id: "engine2" })),
+      h("div", { class: "editor-top" }, h("div", { class: "dots", html: "<i></i><i></i><i></i>" }), h("span", { class: "file", text: FILE(c), title: "Nom conseillé pour ce fichier dans VS Code" }), h("div", { class: "spacer" }), h("span", { class: "engine", id: "engine2" })),
       host,
       isIO ? h("div", { class: "inputs-row" }, h("label", { class: "eyebrow", for: "inputs-" + c.id, text: "Saisies pour « Exécuter » (input)" }), inputsTa) : null,
       h("div", { class: "editor-actions" }, runBtn, checkBtn, h("span", { class: "kbd", text: "Ctrl + Entrée pour vérifier" }), h("div", { class: "spacer" }), resetBtn),
@@ -1203,7 +1211,7 @@
     const form = h("form", { class: "panel", style: "display:flex;flex-direction:column;gap:10px" },
       h("div", { class: "row" }, h("div", { style: "flex:1;min-width:140px" }, type), h("div", { style: "flex:2;min-width:200px" }, sec)), ta,
       h("div", null, h("button", { class: "btn primary", type: "submit", text: "Ajouter au journal" })));
-    form.addEventListener("submit", (e) => { e.preventDefault(); const t = ta.value.trim(); if (!t) { ta.focus(); return; } addEntry(type.value, sec.value, t); ta.value = ""; renderList(); renderTop("journal"); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); const t = ta.value.trim(); if (!t) { ta.focus(); return; } addEntry(type.value, sec.value, t); ta.value = ""; renderList(); renderTop("atelier"); });
     const filters = h("div", { class: "filters" }, [["all", "Tout"], ["open", "Difficultés ouvertes"], ["win", "Victoires"], ["note", "Notes"]].map(([f, l]) =>
       h("button", { class: "btn small", type: "button", "aria-pressed": String(jFilter === f), text: l, onclick: (e) => { jFilter = f; filters.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); renderList(); } })));
     const count = h("span", { class: "muted", style: "font-size:0.8667rem" });
@@ -1536,6 +1544,7 @@
     setP(n) { P = Object.assign({}, PDEF, n); try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); },
     save, route, renderTop, h, $, esc, md, highlight, toast, modal, confetti, Sfx, I, ALL, BY_ID, SECTIONS, isDone, todayKey,
     setCleanup(f) { cleanup = f; },
+    atelierSub: { journal: viewJournal, git: viewGit },
   });
   fire("ready");
   route();

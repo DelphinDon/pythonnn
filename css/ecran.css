@@ -1,0 +1,45 @@
+/* Pythonnn — tous les écrans (décembre 2026) : la mise en page remplit les grands écrans d'ordinateur
+   et reste confortable sur téléphone. Chargé en dernier. */
+
+/* Largeur : jusqu'à 1680 px (au lieu de 1120 px), marges qui grandissent avec l'écran. */
+.wrap { max-width: 1680px; padding-left: max(clamp(16px, 3vw, 56px), env(safe-area-inset-left, 0px)); padding-right: max(clamp(16px, 3vw, 56px), env(safe-area-inset-right, 0px)); }
+/* Texte un peu plus grand sur les très grands écrans, pour garder des proportions agréables. */
+@media (min-width: 1700px) { html { font-size: 16px; } html[data-text="small"] { font-size: 15px; } html[data-text="large"] { font-size: 18px; } html[data-text="xlarge"] { font-size: 20px; } }
+@media (min-width: 2300px) { html { font-size: 17.5px; } .wrap { max-width: 2000px; } }
+/* Les longs paragraphes restent lisibles même quand la page est large. */
+.view p, .view li { max-width: 92ch; }
+.view .panel p.muted { max-width: 80ch; }
+
+/* Défi : éditeur plus haut, qui suit le défilement et remplit la hauteur de l'écran. */
+@media (min-width: 961px) {
+  .chal-layout { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(16px, 1.6vw, 28px); }
+  .chal-layout > .editor-panel { position: sticky; top: 76px; }
+  .CodeMirror, .CodeMirror-scroll { min-height: max(340px, calc(100vh - 470px)); }
+  .CodeMirror-scroll { max-height: calc(100vh - 330px); }
+}
+@media (min-width: 1500px) { .chal-layout { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); } }
+
+/* Grilles qui profitent de la largeur */
+@media (min-width: 1400px) {
+  .hero { grid-template-columns: 1.6fr 1fr; }
+  .cmds { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .chal-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+
+/* Téléphone : rien ne déborde, cibles tactiles confortables */
+html, body { overflow-x: clip; }
+.view, .panel, .two > *, .hero > * { min-width: 0; }
+pre, .console, table { max-width: 100%; overflow-x: auto; }
+@media (max-width: 560px) {
+  .view { gap: 18px; }
+  .panel { padding: 16px; }
+  .btn { min-height: 42px; }
+  .btn.small { min-height: 34px; }
+  .editor-actions { flex-wrap: wrap; }
+  .editor-actions .kbd { display: none; }
+  .CodeMirror, .CodeMirror-scroll { min-height: 46vh; }
+  .crumbs { flex-wrap: wrap; row-gap: 2px; }
+}
+@media (max-width: 360px) { .wrap { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); } }
+/* Téléphone à l'horizontale : la barre d'onglets reste fine. */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 960px) { :root { --tabbar-h: 50px; } .nav a span { display: none; } }

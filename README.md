@@ -24,7 +24,13 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 - **Effets sonores** : réussite, erreur, section débloquée, niveau suivant (désactivables).
 - **Application installable** sur ordinateur, Android et iPhone, utilisable hors ligne une fois chargée.
 - **Tableau de bord** avec la courbe « Régularité » (30 ou 90 jours, survol pour le détail, tableau des données).
-- **Journal d'apprentissage** pour noter difficultés et victoires.
+- **L'Atelier** : un seul onglet pour réviser, noter et publier.
+  - **Cartes de révision** (146 cartes, 6 ou 7 par section) avec répétition espacée : une carte réussie monte d'une boîte et revient plus tard (1, 3, 7, 14 puis 30 jours), une carte ratée revient demain. Carte qui se retourne en 3D, glisser à droite ou à gauche sur téléphone, raccourcis clavier (Espace, ← →), bilan de séance.
+  - **Quiz** (115 questions) : un quiz par section avec 3 étoiles à gagner, un quiz mélangé, un contre-la-montre de 60 secondes avec record, et « Mes erreurs » pour retravailler les questions ratées. Explication après chaque réponse, séries, sons et confettis.
+  - **Journal d'apprentissage** pour noter difficultés et victoires, et le guide **Git** (avec le compteur de sections publiées).
+  - Sur l'accueil, la carte **« Révision du jour »** rappelle les cartes à revoir.
+- **Noms de fichiers parlants** dans l'éditeur (`calculatrice.py`, `eco_trajet.py`…, les mêmes que dans le livre pour les mini-projets) et, en tête du code, un **bref résumé du contexte** de l'exercice.
+- **S'adapte à tous les écrans** : la page s'élargit jusqu'à 1680 px sur ordinateur (éditeur plus haut qui suit le défilement), et reste confortable sur téléphone.
 - **Écran d'accueil** à la première visite : créer un compte, se connecter ou continuer sans compte.
 - **Comptes (facultatifs)** : prénom, nom, pseudo unique (vérifié en direct), email et mot de passe (8 caractères minimum, adresse confirmée par email), photo de profil facultative recadrée dans le navigateur ; la progression (défis, code, journal, flamme, réglages) est synchronisée sur tous les appareils et fusionnée proprement avec celle déjà présente. Le site reste entièrement utilisable sans compte.
 - **Défis entre joueurs** : 15 problèmes préparés (3 niveaux), chacun joue sa partie quand il veut comme aux échecs par correspondance, chrono mesuré par le serveur, pénalité par essai raté, classement Elo, invitation par lien et revanche ; on découvre le code de l'adversaire à la fin.
@@ -34,7 +40,8 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 - **Ma musique de travail** : chacun ajoute ses propres morceaux depuis son ordinateur ou son téléphone (gardés dans le navigateur), avec un minuteur de concentration. Le lecteur se réduit en une petite bulle et se rouvre d'un geste.
 - **Le livre à télécharger** (PDF), directement depuis la page d'accueil.
 - **« Maîtriser Python, le podcast »** : la version audio du livre, un épisode par chapitre (24 épisodes, environ 2 h 45). L'épisode N = le chapitre N = la section N. Lecteur qui continue pendant la navigation, reprise là où on s'était arrêté, vitesse de lecture (0,8× à 2×), enchaînement automatique, commandes sur l'écran verrouillé et dans le casque, et épisodes à garder sur l'appareil pour les écouter hors ligne. Textes adaptés à l'oral (le code est expliqué, pas dicté), voix de synthèse française.
-- **Pages « À propos et FAQ » et « Mentions légales et confidentialité »**, et un bel aperçu quand on partage le lien (réseaux sociaux, messageries).
+- **Pages « À propos et FAQ » et « Mentions légales et confidentialité »**, et un bel aperçu quand on partage le lien (réseaux sociaux, messageries) : image `img/apercu-v2.jpg` (1200 × 630).
+- **Mesure d'audience anonyme** avec Vercel Web Analytics (sans cookie, sans identifier personne) : nombre de visiteurs, pages vues, pays, appareils. Résultats dans Vercel, onglet Analytics. Expliquée dans la page confidentialité.
 - **Accessible** : navigation au clavier, lien « Aller au contenu », contrastes vérifiés, mise en page testée sur téléphone.
 - **Image de fond** « constellation de code » et un petit secret caché quelque part dans le site…
 - **Animé** : apparitions en cascade, barres de progression qui se remplissent, compteurs qui défilent, « +XP » qui s'envole, confettis et section qui s'illumine quand elle se débloque (tout se calme si l'appareil demande moins d'animations).
@@ -64,6 +71,8 @@ pythonnn/
 ├── css/podcast.css         # le design de la page Podcast et de son lecteur
 ├── css/comptes.css         # le design des comptes et des défis entre joueurs
 ├── css/design.css          # le design v2 (fond animé, cartes, lecteurs, plein écran)
+├── css/atelier.css         # le design de l'Atelier (cartes de révision, quiz)
+├── css/ecran.css           # l'adaptation à tous les écrans (grand écran, téléphone)
 └── js/
     ├── app.js              # l'application : vues, progression, journal, musique
     ├── runner.js           # lance Python en arrière-plan (avec délai max)
@@ -73,11 +82,13 @@ pythonnn/
     ├── podcast.js          # le podcast : liste des épisodes, jaquettes, lecteur, hors ligne
     ├── lecteur.js          # le lecteur plein écran (musique et podcast)
     ├── comptes.js          # comptes Supabase, synchronisation, défis entre joueurs, GitHub
+    ├── atelier.js          # l'Atelier : cartes (répétition espacée), quiz, journal, Git
     └── data/
         ├── sections-1.js   # sections 1 à 10 (chapitres 1 à 10)
         ├── sections-2.js   # sections 11 à 15 (chapitres 11 à 15)
         ├── sections-3.js   # sections 16 à 19 (projets 1 à 4)
         ├── sections-4.js   # sections 20 à 23 (projets 5 à 8)
+        ├── revisions.js    # cartes de révision et questions de quiz, par section
         ├── duels.js        # les 15 problèmes des défis entre joueurs
         └── extra.js        # généré : code de départ du site, sorties attendues, notions, pages du livre
 ```
