@@ -28,7 +28,9 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
   - **Cartes de révision** (146 cartes, 6 ou 7 par section) avec répétition espacée : une carte réussie monte d'une boîte et revient plus tard (1, 3, 7, 14 puis 30 jours), une carte ratée revient demain. Carte qui se retourne en 3D, glisser à droite ou à gauche sur téléphone, raccourcis clavier (Espace, ← →), bilan de séance.
   - **Quiz** (115 questions) : un quiz par section avec 3 étoiles à gagner, un quiz mélangé, un contre-la-montre de 60 secondes avec record, et « Mes erreurs » pour retravailler les questions ratées. Explication après chaque réponse, séries, sons et confettis.
   - **Journal d'apprentissage** pour noter difficultés et victoires, et le guide **Git** (avec le compteur de sections publiées).
+  - Les cartes et les quiz **suivent la progression** : sections terminées, plus la section en cours jusqu'au défi en cours et au suivant (`REVISIONS_NIVEAUX` dans `revisions.js`).
   - Sur l'accueil, la carte **« Révision du jour »** rappelle les cartes à revoir.
+- **Bandeau du jour** en haut des pages : une notion à se rappeler (section en cours) et une citation (46 citations), qui changent tout seuls à minuit ; masquable jusqu'au lendemain.
 - **Noms de fichiers parlants** dans l'éditeur (`calculatrice.py`, `eco_trajet.py`…, les mêmes que dans le livre pour les mini-projets) et, en tête du code, un **bref résumé du contexte** de l'exercice.
 - **S'adapte à tous les écrans** : la page s'élargit jusqu'à 1680 px sur ordinateur (éditeur plus haut qui suit le défilement), et reste confortable sur téléphone.
 - **Écran d'accueil** à la première visite : créer un compte, se connecter ou continuer sans compte.

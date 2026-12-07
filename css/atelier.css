@@ -217,3 +217,35 @@
 .at-home .btn svg { width: 15px; height: 15px; }
 @media (max-width: 560px) { .at-home { flex-direction: column; align-items: flex-start; } .at-home-ic { width: 52px; height: 52px; } }
 :root[data-theme="light"] .fc-text code, :root[data-theme="light"] .qz-q code, :root[data-theme="light"] .qz-choice code, :root[data-theme="light"] .qz-explain code, :root[data-theme="light"] .qz-recap code { background: #e8eef7; color: #8a4b00; }
+/* Bandeau du jour : rappel d'une notion + citation */
+.daily { margin-top: 18px; margin-bottom: -4px; }
+.daily-in { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0; border-radius: 18px; overflow: hidden;
+  background: var(--glass, var(--surface)); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--shadow-1); animation: at-rise .45s var(--ease, ease) both; }
+.daily-in.one { grid-template-columns: 1fr; }
+.daily-notion { display: flex; gap: 14px; padding: 16px 20px; min-width: 0; background: linear-gradient(110deg, color-mix(in srgb, var(--yellow) 10%, transparent), transparent 70%); }
+.daily-ic { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--yellow) 20%, transparent); color: var(--yellow); }
+.daily-ic svg { width: 20px; height: 20px; }
+.daily-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.daily-eyebrow { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.daily-q { font-family: var(--font-display); font-weight: 600; font-size: 1.0333rem; line-height: 1.4; }
+.daily-ans { font-size: 0.9333rem; color: var(--fg-2); padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--blue) 12%, transparent); border-left: 3px solid var(--blue-2); animation: at-rise .3s var(--ease, ease) both; }
+.daily-q code, .daily-ans code { font-size: .9em; padding: 1px 5px; border-radius: 5px; background: var(--bg); color: var(--yellow-2); }
+.daily-acts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 0.8667rem; }
+.daily-acts .linkbtn { padding: 0; color: var(--blue-2); font-weight: 600; }
+.daily-quote { margin: 0; padding: 16px 52px 16px 22px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; justify-content: center; min-width: 0; }
+.daily-quote blockquote { margin: 0; font-style: italic; font-size: 0.9667rem; line-height: 1.5; color: var(--fg-2); }
+.daily-quote figcaption { font-size: 0.8rem; font-weight: 600; color: var(--yellow); }
+.daily-quote figcaption::before { content: "— "; }
+.daily-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.daily-x:hover { background: var(--surface-2); color: var(--fg); }
+.daily-x svg { width: 15px; height: 15px; }
+:root[data-theme="light"] .daily-quote figcaption, :root[data-theme="light"] .daily-ic { color: var(--gold-text, #8a6400); }
+:root[data-theme="light"] .daily-q code, :root[data-theme="light"] .daily-ans code { background: #e8eef7; color: #8a4b00; }
+@media (max-width: 760px) {
+  .daily { margin-top: 12px; }
+  .daily-in { grid-template-columns: 1fr; }
+  .daily-notion { padding: 14px 44px 12px 14px; }
+  .daily-quote { border-left: 0; border-top: 1px solid var(--line); padding: 12px 14px 14px; }
+  .daily-quote blockquote { font-size: 0.9rem; }
+}
+:root[data-motion="reduce"] .daily-in, :root[data-motion="reduce"] .daily-ans { animation: none; }

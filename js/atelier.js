@@ -28,10 +28,25 @@
   const CARDS = [], QUESTIONS = [];
   SECTIONS.forEach((s) => {
     const r = REV[s.id]; if (!r) return;
-    (r.cartes || []).forEach(([f, b], i) => CARDS.push({ id: s.id + "-k" + i, s, front: f, back: b }));
-    (r.quiz || []).forEach(([q, c, a, e], i) => QUESTIONS.push({ id: s.id + "-q" + i, s, q, c, a, e }));
+    const niv = (window.REVISIONS_NIVEAUX || {})[s.id] || { k: [], q: [] };
+    (r.cartes || []).forEach(([f, b], i) => CARDS.push({ id: s.id + "-k" + i, s, lvl: niv.k[i] || 0, front: f, back: b }));
+    (r.quiz || []).forEach(([q, c, a, e], i) => QUESTIONS.push({ id: s.id + "-q" + i, s, lvl: niv.q[i] || 0, q, c, a, e }));
   });
   const unlocked = (s) => { const i = SECTIONS.indexOf(s); return i === 0 || SECTIONS[i - 1].challenges.every((c) => PN.isDone(c.id)); };
+  /* Progression : une section terminée donne toutes ses cartes ; dans la section en cours, seulement celles
+     des défis déjà réussis, du défi en cours et du suivant. Les sections verrouillées ne donnent rien. */
+  const secDone = (s) => s.challenges.every((c) => PN.isDone(c.id));
+  function levelIn(s) { if (secDone(s)) return Infinity; if (!unlocked(s)) return -1; const i = s.challenges.findIndex((c) => !PN.isDone(c.id)); return i < 0 ? Infinity : i; }
+  const reached = (x) => { const l = levelIn(x.s); return l >= 0 && x.lvl <= l + 1; };
+  function currentSection() { return SECTIONS.find((s) => unlocked(s) && !secDone(s)) || SECTIONS[SECTIONS.length - 1]; }
+  function whereLabel() {
+    const s = currentSection(), i = levelIn(s);
+    if (i === Infinity) return "tout le parcours";
+    const c = s.challenges[i], nx = s.challenges[i + 1];
+    const short = (t) => t.split("·")[0].trim().replace(/^Exercices?/, "exercice").replace(/^Mini-projet/, "mini-projet").replace(/^Projet/, "projet");
+    return "section " + s.n + ", jusqu'à " + (nx ? "l'" + short(nx.title) : "la fin de la section").replace("l'mini", "le mini").replace("l'projet", "le projet");
+  }
+  PN.revisionLevel = { reached, currentSection, whereLabel };
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const addDays = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return todayKey(d); };
   const plural = (n, w) => n + " " + w + (n > 1 ? "s" : "");
@@ -53,12 +68,13 @@
   function poolFor(scope) {
     if (scope === "all") return CARDS;
     if (scope && scope !== "mine") return CARDS.filter((c) => c.s.id === scope);
-    return CARDS.filter((c) => unlocked(c.s));
+    return CARDS.filter(reached);
   }
   function dueOf(pool) {
     const t = todayKey(), st = store();
     const due = pool.filter((c) => st.fc[c.id] && st.fc[c.id].due <= t);
-    const fresh = pool.filter((c) => !st.fc[c.id]);
+    const cur = currentSection();
+    const fresh = pool.filter((c) => !st.fc[c.id]).sort((a, b) => (b.s === cur) - (a.s === cur) || SECTIONS.indexOf(a.s) - SECTIONS.indexOf(b.s) || a.lvl - b.lvl);
     const seenToday = Object.values(st.fc).filter((x) => x.first === t).length;
     return { due, fresh: fresh.slice(0, Math.max(0, NEW_PER_DAY - seenToday)), freshAll: fresh.length };
   }
@@ -118,6 +134,56 @@
   // Routes : #atelier (dernière rubrique ouverte), #cartes, #quiz, #journal, #git.
   ["atelier", "cartes", "quiz", "journal", "git"].forEach((k) => { PN.views[k] = (rest) => ({ node: view(k === "atelier" ? null : k, rest), view: "atelier" }); });
 
+  /* ---------- Bandeau du jour : une notion à se rappeler + une citation ---------- */
+  // Change tout seul à minuit (vérifié chaque minute, et au retour sur l'onglet).
+  const CIT = window.CITATIONS || [];
+  const HIDE = "pythonnn:jour-masque";
+  const dayNum = (k) => Math.floor(new Date(k + "T12:00:00").getTime() / 864e5);
+  function hashStr(t) { let x = 2166136261; for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; }
+  function notionOfDay(k) {
+    const st = store(), pool = CARDS.filter(reached); if (!pool.length) return null;
+    // Deux jours sur trois : une notion de la section en cours (jusqu'au défi suivant).
+    // Le troisième : une notion plus ancienne encore fragile (boîtes 1 à 2), pour ne pas l'oublier.
+    const cur = currentSection(), here = pool.filter((c) => c.s === cur);
+    const oldWeak = pool.filter((c) => c.s !== cur && st.fc[c.id] && st.fc[c.id].b <= 2);
+    const list = (dayNum(k) % 3 === 2 && oldWeak.length) || !here.length ? (oldWeak.length ? oldWeak : pool) : here;
+    return list[hashStr(k + ":" + list.length) % list.length];
+  }
+  let dailyKey = null, dailyOpen = false;
+  function renderDaily(force) {
+    let el = document.getElementById("daily");
+    const main = document.getElementById("app"); if (!main) return;
+    if (!el) { el = h("aside", { id: "daily", class: "daily wrap", "aria-label": "Le rappel et la citation du jour" }); main.before(el); }
+    const k = todayKey(), hash = location.hash.slice(1);
+    const hidden = localStorage.getItem(HIDE) === k || /^(defi|duel)-/.test(hash) || document.querySelector(".wlc, .welcome-screen");
+    el.hidden = !!hidden;
+    if (hidden || (!force && dailyKey === k && el.childElementCount)) return;
+    if (dailyKey !== k) dailyOpen = false;
+    dailyKey = k;
+    const c = notionOfDay(k), q = CIT.length ? CIT[((dayNum(k) % CIT.length) + CIT.length) % CIT.length] : null;
+    const date = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    const ans = c ? h("div", { class: "daily-ans", hidden: !dailyOpen, html: md(c.back) }) : null;
+    const tog = c ? h("button", { class: "linkbtn daily-tog", type: "button", text: dailyOpen ? "Cacher la réponse" : "Voir la réponse", "aria-expanded": String(dailyOpen),
+      onclick: () => { dailyOpen = !dailyOpen; ans.hidden = !dailyOpen; tog.textContent = dailyOpen ? "Cacher la réponse" : "Voir la réponse"; tog.setAttribute("aria-expanded", String(dailyOpen)); Sfx.play("flip"); } }) : null;
+    el.replaceChildren(h("div", { class: "daily-in" + (c && q ? "" : " one") },
+      c ? h("div", { class: "daily-notion" },
+        h("span", { class: "daily-ic", html: PN.I.bulb }),
+        h("div", { class: "daily-body" },
+          h("div", { class: "daily-eyebrow", text: "Rappel du jour · section " + c.s.n }),
+          h("div", { class: "daily-q", html: md(c.front) }), ans,
+          h("div", { class: "daily-acts" }, tog, h("a", { href: "#cartes", text: "Réviser mes cartes" })))) : null,
+      q ? h("figure", { class: "daily-quote" },
+        h("div", { class: "daily-eyebrow", text: "Citation du jour · " + date }),
+        h("blockquote", { text: "« " + q[0] + " »" }), h("figcaption", { text: q[1] })) : null,
+      h("button", { class: "daily-x", type: "button", title: "Masquer jusqu'à demain", "aria-label": "Masquer le bandeau jusqu'à demain", html: PN.I.x,
+        onclick: () => { try { localStorage.setItem(HIDE, k); } catch (e) {} el.hidden = true; toast("Bandeau masqué jusqu'à demain."); } })));
+  }
+  PN.renderDaily = renderDaily;
+  renderDaily(true);
+  window.addEventListener("hashchange", () => renderDaily());
+  setInterval(() => { if (dailyKey !== todayKey()) renderDaily(true); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && dailyKey !== todayKey()) renderDaily(true); });
+
   /* ---------- Accueil : carte « Révision du jour » ---------- */
   PN.atelierHome = function () {
     const st = store(), d = dueOf(poolFor("mine")), n = d.due.length + d.fresh.length;
@@ -142,7 +208,7 @@
     const pool = poolFor(cardScope), d = dueOf(pool), bx = boxes(pool);
     const total = d.due.length + d.fresh.length;
     const scopeSel = h("select", { class: "at-select", "aria-label": "Cartes de quelles sections ?" },
-      h("option", { value: "mine", text: "Mes sections débloquées", selected: cardScope === "mine" }),
+      h("option", { value: "mine", text: "Selon ma progression", selected: cardScope === "mine" }),
       h("option", { value: "all", text: "Toutes les sections (aperçu)", selected: cardScope === "all" }),
       SECTIONS.filter((s) => REV[s.id]).map((s) => h("option", { value: s.id, text: "Section " + s.n + " · " + s.title, selected: cardScope === s.id })));
     scopeSel.addEventListener("change", () => { cardScope = scopeSel.value; PN.route(); });
@@ -152,7 +218,7 @@
     const hero = h("div", { class: "panel at-hero" },
       h("div", { class: "at-ring", style: "--p:" + pct, "aria-hidden": "true" }, h("b", { text: pct + "%" }), h("span", { text: "maîtrisées" })),
       h("div", { class: "at-hero-txt" },
-        h("div", { class: "eyebrow", text: "Cartes du jour" }),
+        h("div", { class: "eyebrow", text: cardScope === "mine" ? "Cartes du jour · " + whereLabel() : "Cartes du jour" }),
         h("h2", { text: total ? plural(total, "carte") + " à réviser" : "Tout est à jour !" }),
         h("p", { class: "muted", text: total
           ? (d.due.length ? plural(d.due.length, "carte") + " à revoir" : "Aucune carte en retard") + (d.fresh.length ? " · " + plural(d.fresh.length, "nouvelle") : "") + ". Cinq minutes par jour suffisent : chaque carte revient juste avant que tu l'oublies."
@@ -172,8 +238,8 @@
         h("b", { text: String(n) }), h("span", { text: labels[i] }), h("small", { text: hints[i] })))));
     wrap.append(hero, shelf);
     if (cardScope === "mine") {
-      const locked = SECTIONS.filter((s) => REV[s.id] && !unlocked(s)).length;
-      if (locked) wrap.append(h("p", { class: "muted at-small at-note", text: "Les cartes des " + locked + " sections encore verrouillées s'ajouteront au fur et à mesure. Pour les découvrir dès maintenant, choisis « Toutes les sections (aperçu) »." }));
+      const later = CARDS.length - pool.length;
+      if (later) wrap.append(h("p", { class: "muted at-small at-note", text: "Tes cartes suivent ta progression : elles portent sur ce que tu as déjà vu, jusqu'au défi en cours et au suivant. " + plural(later, "autre carte") + " s'ajouteront au fur et à mesure que tu avances. Pour tout voir dès maintenant, choisis « Toutes les sections (aperçu) »." }));
     }
     return wrap;
   }
@@ -275,23 +341,24 @@
   function starHTML(k) { return '<span class="qz-stars" aria-label="' + k + ' étoile' + (k > 1 ? "s" : "") + ' sur 3">' + [0, 1, 2].map((i) => '<i class="' + (i < k ? "on" : "") + '">' + IC.star + "</i>").join("") + "</span>"; }
   function viewQuiz() {
     const st = store(), wrap = h("div", { class: "at-quiz" });
-    const mine = QUESTIONS.filter((q) => unlocked(q.s));
+    const mine = QUESTIONS.filter(reached), cur = currentSection();
+    const mixPick = () => { const a = shuffle(mine.filter((q) => q.s === cur)).slice(0, 6), b = shuffle(mine.filter((q) => q.s !== cur)); return shuffle(a.concat(b.slice(0, 10 - a.length))); };
     const errs = QUESTIONS.filter((q) => st.qzErr[q.id]);
     const totalStars = SECTIONS.reduce((a, s) => a + (st.qz[s.id] ? stars(st.qz[s.id].b, st.qz[s.id].n) : 0), 0);
     const best = st.qz.chrono ? st.qz.chrono.b : 0;
     const mode = (cls, icon, title, text, meta, fn, disabled) => h("button", { class: "qz-mode " + cls, type: "button", disabled: !!disabled, onclick: fn },
       h("span", { class: "qz-mode-ic", html: icon }), h("b", { text: title }), h("span", { class: "muted", text: text }), meta ? h("em", { text: meta }) : null);
     const modes = h("div", { class: "qz-modes" },
-      mode("mix", IC.mix, "Quiz mélangé", "Jusqu'à 10 questions tirées au hasard dans toutes tes sections débloquées.", plural(mine.length, "question") + " disponibles", () => play(wrap, "mix", shuffle(mine).slice(0, 10)), mine.length < 3),
-      mode("chrono", IC.bolt, "Contre-la-montre", "60 secondes pour enchaîner un maximum de bonnes réponses. Une erreur coûte 5 secondes.", best ? "Record : " + best : "Pas encore de record", () => play(wrap, "chrono", shuffle(mine)), mine.length < 3),
+      mode("mix", IC.mix, "Quiz mélangé", "Jusqu'à 10 questions sur ce que tu as déjà vu, surtout ta section en cours (" + whereLabel() + ").", plural(mine.length, "question") + " disponible" + (mine.length > 1 ? "s" : ""), () => play(wrap, "mix", mixPick()), mine.length < 2),
+      mode("chrono", IC.bolt, "Contre-la-montre", "60 secondes pour enchaîner un maximum de bonnes réponses. Une erreur coûte 5 secondes.", best ? "Record : " + best : "Pas encore de record", () => play(wrap, "chrono", shuffle(mine)), mine.length < 2),
       mode("errs", IC.target, "Mes erreurs", "Les questions ratées reviennent jusqu'à ce que tu les réussisses.", errs.length ? plural(errs.length, "question") + " à revoir" : "Aucune erreur à revoir", () => play(wrap, "errs", shuffle(errs)), !errs.length));
     const grid = h("div", { class: "qz-secs" }, SECTIONS.filter((s) => REV[s.id] && REV[s.id].quiz).map((s) => {
-      const r = st.qz[s.id], ok = unlocked(s), k = r ? stars(r.b, r.n) : 0;
+      const r = st.qz[s.id], all = QUESTIONS.filter((q) => q.s === s), avail = all.filter(reached), ok = avail.length > 0, partial = ok && avail.length < all.length, k = r ? stars(r.b, r.n) : 0;
       const b = h("button", { class: "qz-sec" + (ok ? "" : " locked") + (k === 3 ? " perfect" : ""), type: "button", "aria-label": "Quiz de la section " + s.n + " : " + s.title + (ok ? "" : " (verrouillée)") },
         h("span", { class: "qz-n", html: ok ? String(s.n) : IC.lock }),
-        h("span", { class: "qz-t" }, h("b", { text: s.title.replace(/\s*\([^)]*\)$/, "") }), h("small", { class: "muted", text: r ? "Meilleur score : " + r.b + "/" + r.n : ok ? "Pas encore joué" : "Section verrouillée" })),
+        h("span", { class: "qz-t" }, h("b", { text: s.title.replace(/\s*\([^)]*\)$/, "") }), h("small", { class: "muted", text: partial ? avail.length + " question" + (avail.length > 1 ? "s" : "") + " sur " + all.length + " débloquée" + (avail.length > 1 ? "s" : "") : r ? "Meilleur score : " + r.b + "/" + r.n : ok ? "Pas encore joué" : unlocked(s) ? "Avance un peu dans la section" : "Section verrouillée" })),
         h("span", { html: starHTML(k) }));
-      b.addEventListener("click", () => ok ? play(wrap, s.id, shuffle(QUESTIONS.filter((q) => q.s === s))) : toast("Termine d'abord la section " + (s.n - 1) + " pour débloquer ce quiz."));
+      b.addEventListener("click", () => ok ? play(wrap, s.id, shuffle(avail)) : toast(unlocked(s) ? "Réussis le premier défi de cette section pour débloquer ses questions." : "Termine d'abord la section " + (s.n - 1) + " pour débloquer ce quiz."));
       return b;
     }));
     wrap.append(modes, h("div", { class: "panel qz-secs-panel" },
@@ -372,12 +439,13 @@
       if (done) return; done = true; clearInterval(timer); document.removeEventListener("keydown", onKey);
       const n = chrono ? score + wrong.length : stopped ? i + (answered ? 1 : 0) : questions.length;
       let record = false;
-      if (isSec && !stopped) { const r = st.qz[key]; if (!r || score > r.b) { st.qz[key] = { b: score, n: questions.length, t: Date.now() }; record = !!r || score > 0; } }
+      const fullSet = isSec && questions.length === QUESTIONS.filter((q) => q.s.id === key).length;
+      if (isSec && !stopped && fullSet) { const r = st.qz[key]; if (!r || score > r.b) { st.qz[key] = { b: score, n: questions.length, t: Date.now() }; record = !!r || score > 0; } }
       if (chrono) { const r = st.qz.chrono; if (!r || score > r.b) { st.qz.chrono = { b: score, t: Date.now() }; record = score > 0; } }
       if (n) activity();
       PN.save(true);
       const rate = n ? Math.round((score / n) * 100) : 0;
-      const k = isSec && !stopped ? stars(score, questions.length) : 0;
+      const k = isSec && !stopped && fullSet ? stars(score, questions.length) : 0;
       if (!stopped && (rate === 100 || record) && n >= 3) { confetti(rate === 100 ? 2 : 1); Sfx.play(rate === 100 ? "unlock" : "level"); }
       const msg = chrono ? (record ? "Nouveau record !" : score >= 10 ? "Quelle rapidité !" : "Bien joué !") : rate === 100 ? "Parfait, sans aucune erreur !" : rate >= 80 ? "Très bien, presque parfait !" : rate >= 60 ? "Pas mal : encore un petit effort." : "Revois la leçon, puis retente ta chance.";
       const recap = wrong.length ? h("div", { class: "qz-recap" }, h("h3", { text: "À retenir" }), wrong.map(({ q, k: kk }) => h("div", { class: "qz-recap-item" },
