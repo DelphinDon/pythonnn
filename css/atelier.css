@@ -18,7 +18,10 @@
 .at-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 3px; height: 2px; border-radius: 2px; background: var(--grad, var(--yellow)); }
 .at-badge { font-style: normal; font-size: 0.7333rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yellow) 22%, transparent); color: var(--yellow); white-space: nowrap; }
 :root[data-theme="light"] .at-badge, :root[data-theme="light"] .at-tab[aria-selected="true"] svg { color: var(--gold-text, #8a6400); }
+.qz-hint { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 0.9333rem; background: color-mix(in srgb, var(--yellow) 8%, transparent); border: 1px solid color-mix(in srgb, var(--yellow) 25%, transparent); }
+.qz-hint b { color: var(--fg); }
 @media (max-width: 860px) { .at-tabs { top: 62px; } }
+@media (max-width: 720px) { .at-badge-l { display: none; } }
 @media (max-width: 560px) {
   .at-tabs { top: 58px; border-radius: 14px; }
   .at-tab { flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 0.8rem; }

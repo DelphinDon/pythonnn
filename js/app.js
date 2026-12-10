@@ -492,7 +492,8 @@
             h("b", { text: "Niveau " + lv.n + " · " + lv.title }),
             h("div", { class: "muted", style: "font-size:0.8667rem", text: lv.max ? "Niveau maximum atteint, bravo !" : lv.into + " / " + lv.need + " XP avant le niveau suivant" }),
             h("div", { class: "bar" }, h("i", { style: "width:" + (lv.max ? 100 : lv.into / lv.need * 100) + "%" })),
-            lv.max ? null : h("div", { class: "lv-next", text: "Prochain : niveau " + (lv.n + 1) + " · " + lv.nextTitle + " (encore " + lv.left + " XP)" }))),
+            lv.max ? null : h("div", { class: "lv-next", text: "Prochain : niveau " + (lv.n + 1) + " · " + lv.nextTitle + " (encore " + lv.left + " XP)" }),
+            PN.badgesLink ? PN.badgesLink() : null)),
         h("div", { class: "stats" },
           homeKpis(lv, nx, x, doneCount))),
       h("div", { class: "panel continue" },
@@ -1611,6 +1612,7 @@
     setP(n) { P = Object.assign({}, PDEF, n); try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); },
     save, route, renderTop, bumpDay, h, $, esc, md, highlight, toast, modal, confetti, Sfx, I, ALL, BY_ID, SECTIONS, isDone, todayKey,
     setCleanup(f) { cleanup = f; },
+    level, xp, flameState, dayDone, runEnding, LEVEL_TITLES, LV_T, // badges
     atelierSub: { journal: viewJournal, git: viewGit },
   });
   fire("ready");

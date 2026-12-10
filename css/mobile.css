@@ -1,0 +1,40 @@
+/* Pythonnn — retouches téléphone et tablette (décembre 2026). Chargé en dernier.
+   Généré par outils/mobile/patch_site.py. */
+
+/* Notifications (toasts) : avec left:50%, la bulle ne pouvait occuper que la moitié de l'écran sur téléphone. */
+.toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; text-align: center; }
+
+/* Parcours en zigzag : les cases décalées ne débordent plus à droite. */
+@media (max-width: 560px) {
+  .path .node { width: calc(100% - 30px); }
+  .path .node .label { overflow-wrap: anywhere; }
+}
+
+/* Titres coupés par « … » : sur petit écran, on autorise deux lignes. */
+@media (max-width: 720px) {
+  .pod-title b, .pod-txt b, .qz-t b, .stat.kpi .k-sub {
+    white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+}
+.stat.kpi .k-sub { white-space: normal; }
+
+/* Doigts : des zones de toucher d'au moins 40 px. */
+@media (pointer: coarse) {
+  .btn, .btn.small, .linkbtn, .seg button, .at-tab, .qz-choice, .lq-c button { min-height: 40px; }
+  .linkbtn { padding-block: 8px; }
+  .qz-choice, .lq-c button { padding-block: 10px; }
+}
+
+/* Petits téléphones (≤ 380 px) : un peu d'air en moins sur les côtés, boutons d'actions sur toute la largeur. */
+@media (max-width: 380px) {
+  .at-actions { gap: 8px; }
+  .at-actions > .btn { flex: 1 1 100%; justify-content: center; }
+  .at-done { gap: 14px; }
+  .qz-hint { font-size: 0.8667rem; }
+}
+
+/* Tablette en portrait : les cartes de modes du quiz passent sur 2 colonnes au lieu de 3 serrées. */
+@media (min-width: 561px) and (max-width: 860px) {
+  .qz-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qz-modes > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

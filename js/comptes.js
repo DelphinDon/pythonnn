@@ -1036,6 +1036,7 @@
   const scoreOf = (d, s) => (d[s + "_start"] && d[s + "_end"] ? (new Date(d[s + "_end"]) - new Date(d[s + "_start"])) / 1000 + PENALTY * (d[s + "_tries"] || 0) : null);
   function duelState(d) {
     const me = side(d), op = other(d);
+    if (d.status === "done" && d.winner && d.winner === user.id && PN.badgeDuelWon) PN.badgeDuelWon();
     if (d.status === "done") return { k: "done", label: !d.winner ? "Match nul" : d.winner === user.id ? "Victoire" : "Défaite", cls: !d.winner ? "" : d.winner === user.id ? "win" : "lose" };
     if (!d[me + "_end"]) return { k: "play", label: d[me + "_start"] ? "Partie en cours" : "À toi de jouer", cls: "go" };
     if (d.status === "open") return { k: "wait", label: "En attente d'un adversaire", cls: "" };

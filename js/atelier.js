@@ -50,6 +50,12 @@
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const addDays = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return todayKey(d); };
   const plural = (n, w) => n + " " + w + (n > 1 ? "s" : "");
+  /* Tirage des questions : les moins récemment vues d'abord (un peu de hasard), pour ne pas revoir toujours les mêmes. */
+  const KEY_VUS = "pythonnn:quiz-vus";
+  function vus() { try { return JSON.parse(localStorage.getItem(KEY_VUS) || "{}"); } catch (e) { return {}; } }
+  function marquerVue(id) { const v = vus(); v[id] = Date.now(); try { localStorage.setItem(KEY_VUS, JSON.stringify(v)); } catch (e) {} }
+  function pickFresh(pool, n) { const v = vus(); return shuffle(shuffle(pool).sort((a, b) => (v[a.id] || 0) - (v[b.id] || 0)).slice(0, n)); }
+  PN.quizVus = { vus, marquerVue };
   function store() {
     const st = S();
     st.fc = st.fc || {}; st.qz = st.qz || {}; st.qzErr = st.qzErr || {};
@@ -99,6 +105,18 @@
   const LAST = "pythonnn:atelier";
   function badge(tab) {
     const st = store();
+    return badgeInfo(tab, st)[0];
+  }
+  function badgeInfo(tab, st) {
+    const n0 = (x) => (x ? x : "");
+    if (tab === "cartes") { const d = dueOf(poolFor("mine")); const n = d.due.length + d.fresh.length; return [n0(n), n ? plural(n, "carte") + " à réviser aujourd'hui" : "", " à réviser"]; }
+    if (tab === "quiz") { const n = Object.keys(st.qzErr).length; return [n0(n), n ? plural(n, "question") + " ratée" + (n > 1 ? "s" : "") + " à revoir dans « Mes erreurs »" : "", " à revoir"]; }
+    if (tab === "journal") { const n = (st.journal || []).filter((e) => e.type === "diff" && !e.resolved).length; return [n0(n), n ? plural(n, "difficulté") + " pas encore résolue" + (n > 1 ? "s" : "") : "", ""]; }
+    if (tab === "git") { const n = SECTIONS.filter((s) => st.vs[s.id + "-git"]).length; return [n ? n + "/" + SECTIONS.length : "", n ? n + " section" + (n > 1 ? "s" : "") + " publiée" + (n > 1 ? "s" : "") + " sur GitHub" : "", ""]; }
+    return ["", "", ""];
+  }
+  function badgeOld(tab) {
+    const st = store();
     if (tab === "cartes") { const d = dueOf(poolFor("mine")); const n = d.due.length + d.fresh.length; return n ? String(n) : ""; }
     if (tab === "quiz") { const n = Object.keys(st.qzErr).length; return n ? String(n) : ""; }
     if (tab === "journal") { const n = (st.journal || []).filter((e) => e.type === "diff" && !e.resolved).length; return n ? String(n) : ""; }
@@ -114,8 +132,8 @@
         h("p", { class: "muted", text: "Tout ce qui t'aide à retenir et à montrer ton travail : les cartes et les quiz pour réviser chaque section, ton journal de bord, et la publication de ton code sur GitHub." })));
     const tabs = h("nav", { class: "at-tabs", role: "tablist", "aria-label": "Rubriques de l'atelier" },
       TABS.map(([id, label, icon]) => {
-        const b = badge(id);
-        return h("a", { class: "at-tab", role: "tab", href: "#" + id, "aria-selected": String(id === tab), html: icon + "<span>" + label + "</span>" + (b ? '<em class="at-badge">' + PN.esc(b) + "</em>" : "") });
+        const [b, tip, suffix] = badgeInfo(id, store());
+        return h("a", { class: "at-tab", role: "tab", href: "#" + id, title: tip || null, "aria-label": tip ? label + " : " + tip : null, "aria-selected": String(id === tab), html: icon + "<span>" + label + "</span>" + (b ? '<em class="at-badge">' + PN.esc(b) + (suffix ? '<span class="at-badge-l">' + suffix + "</span>" : "") + "</em>" : "") });
       }));
     const body = h("div", { class: "at-body" });
     v.append(head, tabs, body);
@@ -341,33 +359,34 @@
   function starHTML(k) { return '<span class="qz-stars" aria-label="' + k + ' étoile' + (k > 1 ? "s" : "") + ' sur 3">' + [0, 1, 2].map((i) => '<i class="' + (i < k ? "on" : "") + '">' + IC.star + "</i>").join("") + "</span>"; }
   function viewQuiz() {
     const st = store(), wrap = h("div", { class: "at-quiz" });
-    const mine = QUESTIONS.filter(reached), cur = currentSection();
-    const mixPick = () => { const a = shuffle(mine.filter((q) => q.s === cur)).slice(0, 6), b = shuffle(mine.filter((q) => q.s !== cur)); return shuffle(a.concat(b.slice(0, 10 - a.length))); };
+    const mine = QUESTIONS.filter((q) => unlocked(q.s)), cur = currentSection();
+    const mixPick = () => { const a = pickFresh(mine.filter((q) => q.s === cur), 6), b = pickFresh(mine.filter((q) => q.s !== cur), 10 - a.length); return shuffle(a.concat(b.length ? b : pickFresh(mine.filter((q) => q.s === cur && !a.includes(q)), 10 - a.length))); };
     const errs = QUESTIONS.filter((q) => st.qzErr[q.id]);
     const totalStars = SECTIONS.reduce((a, s) => a + (st.qz[s.id] ? stars(st.qz[s.id].b, st.qz[s.id].n) : 0), 0);
     const best = st.qz.chrono ? st.qz.chrono.b : 0;
     const mode = (cls, icon, title, text, meta, fn, disabled) => h("button", { class: "qz-mode " + cls, type: "button", disabled: !!disabled, onclick: fn },
       h("span", { class: "qz-mode-ic", html: icon }), h("b", { text: title }), h("span", { class: "muted", text: text }), meta ? h("em", { text: meta }) : null);
     const modes = h("div", { class: "qz-modes" },
-      mode("mix", IC.mix, "Quiz mélangé", "Jusqu'à 10 questions sur ce que tu as déjà vu, surtout ta section en cours (" + whereLabel() + ").", plural(mine.length, "question") + " disponible" + (mine.length > 1 ? "s" : ""), () => play(wrap, "mix", mixPick()), mine.length < 2),
-      mode("chrono", IC.bolt, "Contre-la-montre", "60 secondes pour enchaîner un maximum de bonnes réponses. Une erreur coûte 5 secondes.", best ? "Record : " + best : "Pas encore de record", () => play(wrap, "chrono", shuffle(mine)), mine.length < 2),
+      mode("mix", IC.mix, "Quiz mélangé", "10 questions tirées dans les sections que tu as débloquées, surtout ta section en cours (" + whereLabel() + "). Les questions déjà vues reviennent moins souvent.", plural(mine.length, "question") + " disponible" + (mine.length > 1 ? "s" : ""), () => play(wrap, "mix", mixPick(), mixPick), mine.length < 2),
+      mode("chrono", IC.bolt, "Contre-la-montre", "60 secondes pour enchaîner un maximum de bonnes réponses. Une erreur coûte 5 secondes.", best ? "Record : " + best : "Pas encore de record", () => play(wrap, "chrono", pickFresh(mine, mine.length), () => pickFresh(mine, mine.length)), mine.length < 2),
       mode("errs", IC.target, "Mes erreurs", "Les questions ratées reviennent jusqu'à ce que tu les réussisses.", errs.length ? plural(errs.length, "question") + " à revoir" : "Aucune erreur à revoir", () => play(wrap, "errs", shuffle(errs)), !errs.length));
     const grid = h("div", { class: "qz-secs" }, SECTIONS.filter((s) => REV[s.id] && REV[s.id].quiz).map((s) => {
-      const r = st.qz[s.id], all = QUESTIONS.filter((q) => q.s === s), avail = all.filter(reached), ok = avail.length > 0, partial = ok && avail.length < all.length, k = r ? stars(r.b, r.n) : 0;
+      const r = st.qz[s.id], all = QUESTIONS.filter((q) => q.s === s), avail = unlocked(s) ? all : [], ok = avail.length > 0, partial = false, k = r ? stars(r.b, r.n) : 0;
       const b = h("button", { class: "qz-sec" + (ok ? "" : " locked") + (k === 3 ? " perfect" : ""), type: "button", "aria-label": "Quiz de la section " + s.n + " : " + s.title + (ok ? "" : " (verrouillée)") },
         h("span", { class: "qz-n", html: ok ? String(s.n) : IC.lock }),
-        h("span", { class: "qz-t" }, h("b", { text: s.title.replace(/\s*\([^)]*\)$/, "") }), h("small", { class: "muted", text: partial ? avail.length + " question" + (avail.length > 1 ? "s" : "") + " sur " + all.length + " débloquée" + (avail.length > 1 ? "s" : "") : r ? "Meilleur score : " + r.b + "/" + r.n : ok ? "Pas encore joué" : unlocked(s) ? "Avance un peu dans la section" : "Section verrouillée" })),
+        h("span", { class: "qz-t" }, h("b", { text: s.title.replace(/\s*\([^)]*\)$/, "") }), h("small", { class: "muted", text: ok && !r ? all.length + " questions · 10 par partie" : partial ? avail.length + " question" + (avail.length > 1 ? "s" : "") + " sur " + all.length + " débloquée" + (avail.length > 1 ? "s" : "") : r ? "Meilleur score : " + r.b + "/" + r.n : ok ? "Pas encore joué" : unlocked(s) ? "Avance un peu dans la section" : "Section verrouillée" })),
         h("span", { html: starHTML(k) }));
-      b.addEventListener("click", () => ok ? play(wrap, s.id, shuffle(avail)) : toast(unlocked(s) ? "Réussis le premier défi de cette section pour débloquer ses questions." : "Termine d'abord la section " + (s.n - 1) + " pour débloquer ce quiz."));
+      b.addEventListener("click", () => ok ? play(wrap, s.id, pickFresh(avail, 10), () => pickFresh(avail, 10)) : toast(unlocked(s) ? "Réussis le premier défi de cette section pour débloquer ses questions." : "Termine d'abord la section " + (s.n - 1) + " pour débloquer ce quiz."));
       return b;
     }));
+    if (errs.length) wrap.append(h("p", { class: "qz-hint muted", html: "Le chiffre <b>" + errs.length + "</b> sur l'onglet Quiz, ce sont tes questions ratées : elles t'attendent dans <b>« Mes erreurs »</b>. Réussis-les pour le faire baisser." }));
     wrap.append(modes, h("div", { class: "panel qz-secs-panel" },
       h("div", { class: "row" }, h("div", null, h("div", { class: "eyebrow", text: "Un quiz par section" }), h("h3", { text: "Gagne les 3 étoiles de chaque section" })), h("div", { class: "spacer" }),
         h("span", { class: "qz-total", html: IC.star + "<b>" + totalStars + "</b> / " + SECTIONS.filter((s) => REV[s.id]).length * 3 })), grid));
     return wrap;
   }
 
-  function play(wrap, key, questions) {
+  function play(wrap, key, questions, draw) {
     if (!questions.length) return;
     const chrono = key === "chrono", isSec = /^s\d+$/.test(key);
     const st = store();
@@ -388,6 +407,7 @@
     function show() {
       answered = false;
       const q = questions[i % questions.length];
+      marquerVue(q.id);
       const order = shuffle(q.c.map((_, k) => k));
       const letters = "ABCD";
       const choices = h("div", { class: "qz-choices", role: "group", "aria-label": "Réponses" }, order.map((k, j) =>
@@ -439,7 +459,7 @@
       if (done) return; done = true; clearInterval(timer); document.removeEventListener("keydown", onKey);
       const n = chrono ? score + wrong.length : stopped ? i + (answered ? 1 : 0) : questions.length;
       let record = false;
-      const fullSet = isSec && questions.length === QUESTIONS.filter((q) => q.s.id === key).length;
+      const fullSet = isSec && questions.length >= Math.min(10, QUESTIONS.filter((q) => q.s.id === key).length);
       if (isSec && !stopped && fullSet) { const r = st.qz[key]; if (!r || score > r.b) { st.qz[key] = { b: score, n: questions.length, t: Date.now() }; record = !!r || score > 0; } }
       if (chrono) { const r = st.qz.chrono; if (!r || score > r.b) { st.qz.chrono = { b: score, t: Date.now() }; record = score > 0; } }
       if (n) activity();
@@ -461,9 +481,9 @@
           k ? h("div", { html: starHTML(k) }) : null,
           h("p", { class: "muted", text: (bestCombo >= 3 ? "Meilleure série : " + bestCombo + " d'affilée. " : "") + (wrong.length ? plural(wrong.length, "question") + " ajoutée" + (wrong.length > 1 ? "s" : "") + " à « Mes erreurs »." : stopped ? "" : "Aucune erreur.") }),
           h("div", { class: "row at-actions" },
-            h("button", { class: "btn primary", type: "button", html: IC.repeat + " Rejouer", onclick: () => play(wrap, key, key === "errs" ? shuffle(QUESTIONS.filter((q) => st.qzErr[q.id])) : shuffle(questions)), disabled: key === "errs" && !Object.keys(st.qzErr).length }),
+            h("button", { class: "btn primary", type: "button", html: IC.repeat + " Rejouer", onclick: () => play(wrap, key, key === "errs" ? shuffle(QUESTIONS.filter((q) => st.qzErr[q.id])) : draw ? draw() : shuffle(questions), draw), disabled: key === "errs" && !Object.keys(st.qzErr).length }),
             h("button", { class: "btn", type: "button", text: "Tous les quiz", onclick: () => PN.route() }),
-            h("a", { class: "btn", href: "#cartes", html: IC.cartes + " Réviser les cartes" })))), recap);
+            h("a", { class: "btn", href: "#cartes", html: IC.cartes + " Réviser les cartes" })))), ...(recap ? [recap] : []));
     }
     show();
   }

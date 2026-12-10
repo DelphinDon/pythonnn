@@ -208,7 +208,11 @@
 
     /* ---------- mini-quiz de fin de leçon (questions du quiz de la section, js/data/revisions.js) ---------- */
     function quiz(n, s) {
-      const r = (window.REVISIONS || {})[s.id]; const qs = r && r.quiz ? r.quiz.slice(0, 5) : [];
+      const r = (window.REVISIONS || {})[s.id];
+      // 5 questions tirées parmi toutes celles de la section (les moins récemment vues d'abord), réponses mélangées
+      const QV = PN.quizVus, mel = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const vus = QV ? QV.vus() : {};
+      const qs = r && r.quiz ? mel(mel(r.quiz.map((x, i) => ({ x, id: s.id + "-q" + i }))).sort((a, b) => (vus[a.id] || 0) - (vus[b.id] || 0)).slice(0, 5)).map((o) => { if (QV) QV.marquerVue(o.id); const ord = mel(o.x[1].map((_, k) => k)); return [o.x[0], ord.map((k) => o.x[1][k]), ord.indexOf(o.x[2]), o.x[3]]; }) : [];
       if (!qs.length) return null;
       const md = PN.md || ((x) => x);
       const inl = (x) => md(x).replace(/^<p>|<\/p>$/g, "");
