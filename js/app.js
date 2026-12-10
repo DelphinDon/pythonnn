@@ -292,8 +292,13 @@
   checkStreak();
 
   /* ---------- en-tête ---------- */
-  const NAV = [["accueil", "Accueil", I.home], ["parcours", "Parcours", I.path], ["atelier", "Atelier", I.atelier], ["podcast", "Podcast", I.podcast], ["musique", "Musique", I.music]];
+  // apprentissage : onglet Python Express (js/apprentissage.js) ; Podcast et Musique réunis dans « Écoute ».
+  I.express = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>';
+  const NAV = [["accueil", "Accueil", I.home], ["parcours", "Parcours", I.path], ["apprendre", "Express", I.express], ["atelier", "Atelier", I.atelier], ["ecoute", "Écoute", I.podcast]];
   $("#nav").append(...NAV.map(([id, label, icon]) => h("a", { href: "#" + id, "data-v": id, html: icon + "<span>" + label + "</span>" })));
+  const LIVRE_KEY = KEY + ":livre";
+  const bookSeen = () => { try { return !!localStorage.getItem(LIVRE_KEY); } catch (e) { return false; } };
+  document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[href]"); if (a && a.getAttribute("href").indexOf(LIVRE_PDF) === 0) { try { localStorage.setItem(LIVRE_KEY, new Date().toISOString()); } catch (x) {} } }, true);
   $(".top-stats").append(h("a", { class: "icon-btn gear", href: "#parametres", "data-v": "parametres", title: "Paramètres", "aria-label": "Paramètres", html: I.gear }));
   let lastXp = null, justUnlocked = null;
   /* Animations d'entrée : décalage en cascade, barres qui se remplissent, compteurs qui défilent. */
@@ -358,7 +363,9 @@
     if (hash.startsWith("section-")) { const s = SECTIONS.find((x) => x.id === hash.slice(8)); node = s ? viewSection(s) : null; view = "parcours"; }
     else if (hash.startsWith("defi-")) { const c = BY_ID[hash.slice(5)]; node = c ? viewChallenge(c) : null; view = "parcours"; }
     else if (PN.views[hash.split("-")[0]]) { const k = hash.split("-")[0], r = PN.views[k](hash.slice(k.length + 1)) || {}; node = r.node; view = r.view || k; }
-    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, musique: viewMusic, podcast: () => (window.Podcast ? Podcast.view() : null), apropos: viewAbout, mentions: viewLegal, parametres: viewSettings }[hash] || (() => null))();
+    else if (hash === "ecoute") { let t = "podcast"; try { t = localStorage.getItem(KEY + ":ecoute") || "podcast"; } catch (e) {} location.replace("#" + t); return; }
+    else if (hash === "musique" || hash === "podcast") { node = ecoute(hash, hash === "musique" ? viewMusic() : window.Podcast ? Podcast.view() : null); view = "ecoute"; }
+    else node = ({ accueil: viewHome, parcours: viewPath, journal: viewJournal, git: viewGit, apropos: viewAbout, mentions: viewLegal, parametres: viewSettings }[hash] || (() => null))();
     if (!node) { location.replace("#accueil"); return; }
     app.replaceChildren(node);
     animateView(node);
@@ -366,6 +373,14 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
+  /* Onglet Écoute : le podcast du livre et ta musique de travail, avec un sélecteur en haut. */
+  function ecoute(tab, node) {
+    if (!node) return null;
+    try { localStorage.setItem(KEY + ":ecoute", tab); } catch (e) {}
+    const t = (id, label, ic) => h("a", { class: "at-tab", href: "#" + id, "aria-selected": String(id === tab), html: ic + "<span>" + label + "</span>" });
+    node.prepend(h("nav", { class: "at-tabs eco-tabs", "aria-label": "Écoute" }, t("podcast", "Le podcast du livre", I.podcast), t("musique", "Ma musique", I.music)));
+    return node;
+  }
   /* Crédit caché : 5 clics rapides sur le logo, ou taper « delphinZdonn » au clavier. */
   (function () {
     let clics = [], tape = "";
@@ -391,9 +406,10 @@
   function viewAbout() {
     const faq = [
       ["Je suis perdu : à quoi sert chaque bouton ?", "Lance la visite guidée : Paramètres (roue dentée en haut) puis « Revoir la visite ». En une minute, des bulles te montrent chaque bouton et chaque rubrique."],
+      ["Je n'ai pas envie de lire le livre, je peux quand même apprendre ?", "Oui : l'onglet <b>Express</b> reprend l'essentiel de chaque chapitre du livre en une leçon, avec des exemples que tu modifies et lances dans la page, un bouton « J'ai compris » par notion et un mini-quiz à la fin. Chaque leçon mène aux défis de la section qui va avec. Le livre reste là pour approfondir : l'icône du livre en haut de l'onglet Express permet de le télécharger ou d'écouter le podcast."],
       ["Comment sont calculés les XP ?", "Chaque défi affiche sa difficulté. Facile : 10 XP. Moyen : 20, 30 ou 40 XP. Difficile : 50 ou 60 XP. Les XP font monter ton niveau ; le dernier niveau, « Pythonnn », s'obtient en réussissant tout le parcours."],
       ["Faut-il déjà savoir programmer ?", "Non. La section 1 part de zéro : afficher un texte, utiliser des variables, prendre des décisions. Chaque notion est expliquée avant d'être utilisée."],
-      ["Il existe une version audio ?", "Oui : « Maîtriser Python, le podcast », un épisode par chapitre (onglet Podcast). L'épisode N correspond au chapitre N et à la section N. Le lecteur continue pendant que tu navigues, reprend là où tu t'étais arrêté, et chaque épisode peut être gardé sur ton appareil pour l'écouter sans connexion. C'est une voix de synthèse française ; le code n'est pas dicté mais expliqué."],
+      ["Il existe une version audio ?", "Oui : « Maîtriser Python, le podcast », un épisode par chapitre (onglet Écoute). L'épisode N correspond au chapitre N et à la section N. Le lecteur continue pendant que tu navigues, reprend là où tu t'étais arrêté, et chaque épisode peut être gardé sur ton appareil pour l'écouter sans connexion. C'est une voix de synthèse française ; le code n'est pas dicté mais expliqué."],
       ["Combien ça coûte ?", "Rien. Le site et le livre en PDF sont gratuits, sans publicité et sans compte à créer."],
       ["Faut-il installer quelque chose ?", "Non pour commencer : Python s'exécute directement dans ton navigateur (environ 10 Mo téléchargés au premier défi). Pour les projets, le livre explique comment installer Python et VS Code sur ton ordinateur."],
       ["Comment mes réponses sont-elles corrigées ?", "Chaque défi a des tests automatiques. Quand tu cliques sur « Vérifier », ton code est exécuté et comparé aux résultats attendus. En cas d'erreur, le site t'explique le problème en français."],
@@ -478,7 +494,7 @@
             h("div", { class: "bar" }, h("i", { style: "width:" + (lv.max ? 100 : lv.into / lv.need * 100) + "%" })),
             lv.max ? null : h("div", { class: "lv-next", text: "Prochain : niveau " + (lv.n + 1) + " · " + lv.nextTitle + " (encore " + lv.left + " XP)" }))),
         h("div", { class: "stats" },
-          statI(I.flame, "s-flame", streak(), "jours d'affilée"), statI(I.star, "s-xp", x, "XP sur " + TOTAL_XP), statI(I.check, "s-done", doneCount + "/" + ALL.length, "défis réussis"), statI(I.book, "s-sec", SECTIONS.filter(sectionDone).length + "/" + SECTIONS.length, "sections terminées"))),
+          homeKpis(lv, nx, x, doneCount))),
       h("div", { class: "panel continue" },
         h("div", { class: "eyebrow", text: nx ? "Ta prochaine étape" : "Parcours terminé" }),
         nx ? [
@@ -490,7 +506,7 @@
     v.append(hero);
     const sc = streakCard(); if (sc) v.append(sc);
     if (PN.atelierHome) { const rc = PN.atelierHome(); if (rc) v.append(rc); } // carte « Révision du jour » (js/atelier.js)
-    v.append(h("div", { class: "panel book-panel" },
+    if (!bookSeen() && doneCount === 0) v.append(h("div", { class: "panel book-panel" },
       h("div", { class: "book-cover", "aria-hidden": "true", html: '<span>Maîtriser</span><b>Python</b><i></i>' }),
       h("div", { class: "book-info" },
         h("div", { class: "eyebrow", text: "Le livre du parcours" }),
@@ -597,6 +613,23 @@
     return wrap;
   }
   const stat = (b, s) => h("div", { class: "stat" }, h("b", { text: String(b) }), h("span", { text: s }));
+  /* Cases de l'accueil : un libellé, un chiffre, une ligne de couleur et une barre fine (sans icône). */
+  const nf = (n) => Number(n).toLocaleString("fr-FR");
+  const kpiCard = (cls, lbl, val, of, sub, pct) => h("div", { class: "stat kpi " + cls },
+    h("span", { class: "k-lbl", text: lbl }),
+    h("div", { class: "k-val" }, h("b", { text: String(val) }), of ? h("span", { class: "k-of", text: of }) : null),
+    h("div", { class: "bar k-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(pct)) }, h("i", { style: "width:" + Math.max(0, Math.min(100, pct)) + "%" })),
+    h("span", { class: "k-sub", text: sub }));
+  function homeKpis(lv, nx, x, doneCount) {
+    const n = streak(), goal = n < 10 ? 10 : n < 20 ? 20 : 0;
+    const secs = SECTIONS.filter(sectionDone).length, pd = Math.round(doneCount / ALL.length * 100);
+    return [
+      kpiCard("s-flame", "Série", n, n > 1 ? "jours" : "jour", goal ? "Prochain palier : " + goal + " jours" : "Flamme au maximum", goal ? n / goal * 100 : 100),
+      kpiCard("s-xp", "Expérience", nf(x), "XP", "sur " + nf(TOTAL_XP) + " XP", x / TOTAL_XP * 100),
+      kpiCard("s-done", "Défis réussis", doneCount, "/ " + ALL.length, doneCount >= ALL.length ? "Parcours terminé" : "En cours · " + pd + " %", doneCount / ALL.length * 100),
+      kpiCard("s-sec", "Sections terminées", secs, "/ " + SECTIONS.length, nx ? "Section " + nx.section.n + " en cours" : "Toutes terminées", secs / SECTIONS.length * 100),
+    ];
+  }
   const statI = (ic, cls, b, s) => h("div", { class: "stat " + cls }, h("span", { class: "st-ic", "aria-hidden": "true", html: ic }), h("b", { text: String(b) }), h("span", { text: s }));
   /* vivant : message d'accueil qui change selon le jour, le moment de la journée et ta progression. */
   function homeGreeting(lv, nx, doneCount) {
@@ -781,7 +814,7 @@
 
     // Musique
     v.append(setPanel(I.music, "Musique de travail",
-      setRow("Lecteur en bas de l'écran", "Réduit, il devient une petite bulle que tu touches pour le rouvrir. La musique continue.", seg("Lecteur", [[false, "Affiché"], [true, "Réduit"]], !!P.playerMin, (x) => { P.playerMin = x; savePrefs(); paintPlayer(); })),
+      setRow("Lecteur en bas de l'écran", "Réduit, il devient une petite bulle (seulement pendant la lecture) que tu touches pour le rouvrir. La musique continue.", seg("Lecteur", [[false, "Affiché"], [true, "Réduit"]], !!P.playerMin, (x) => { P.playerMin = x; savePrefs(); paintPlayer(); })),
       setRow("Ma playlist", "Ajoute ou retire tes morceaux.", h("a", { class: "btn small", href: "#musique", text: "Ouvrir ma musique" }))));
 
     // Git
@@ -1516,7 +1549,7 @@
     h("div", { class: "right" }, h("span", { class: "volwrap" }, h("span", { class: "muted", html: I.vol, style: "display:grid;width:18px" }), pl.vol),
       h("button", { class: "icon-btn", type: "button", title: "Réduire le lecteur", "aria-label": "Réduire le lecteur", html: I.down, onclick: () => {
         P.playerMin = true; savePrefs(); paintPlayer();
-        if (!localStorage.getItem(KEY + ":bulle")) { try { localStorage.setItem(KEY + ":bulle", "1"); } catch (e) {} toast("Lecteur réduit : touche la bulle en bas à droite pour le rouvrir."); }
+        if (!localStorage.getItem(KEY + ":bulle")) { try { localStorage.setItem(KEY + ":bulle", "1"); } catch (e) {} toast("Lecteur réduit : la bulle en bas à droite reste là tant que la musique joue."); }
         bubble.focus();
       } }))));
   const bubble = h("button", { class: "player-bubble", type: "button", hidden: true, title: "Afficher le lecteur", "aria-label": "Afficher le lecteur de musique", html: I.music + '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>', onclick: () => { P.playerMin = false; savePrefs(); paintPlayer(); } });
@@ -1529,9 +1562,10 @@
   let lastMusic = null;
   function paintPlayer(st) {
     st = st || lastMusic; if (!st) return; lastMusic = st;
-    const has = st.tracks.length > 0, show = has && !P.playerMin;
+    // apprentissage : le lecteur n'apparaît que si un morceau joue ou est en pause en cours de route ; la bulle seulement pendant la lecture.
+    const has = st.tracks.length > 0 && (st.playing || (st.current >= 0 && st.time > 0)), show = has && !P.playerMin;
     player.hidden = !show;
-    bubble.hidden = !(has && P.playerMin);
+    bubble.hidden = !(has && P.playerMin && st.playing);
     bubble.classList.toggle("playing", !!st.playing);
     player.classList.toggle("is-playing", !!st.playing);
     document.documentElement.style.setProperty("--player-h", show ? (innerWidth <= 640 ? "60px" : "64px") : "0px");
@@ -1575,7 +1609,7 @@
     EMPTY, PDEF,
     setS(n) { S = Object.assign(EMPTY(), n); save(true, true); },
     setP(n) { P = Object.assign({}, PDEF, n); try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); },
-    save, route, renderTop, h, $, esc, md, highlight, toast, modal, confetti, Sfx, I, ALL, BY_ID, SECTIONS, isDone, todayKey,
+    save, route, renderTop, bumpDay, h, $, esc, md, highlight, toast, modal, confetti, Sfx, I, ALL, BY_ID, SECTIONS, isDone, todayKey,
     setCleanup(f) { cleanup = f; },
     atelierSub: { journal: viewJournal, git: viewGit },
   });

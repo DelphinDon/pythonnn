@@ -171,7 +171,7 @@
         h("div", { class: "daily-body" },
           h("div", { class: "daily-eyebrow", text: "Rappel du jour · section " + c.s.n }),
           h("div", { class: "daily-q", html: md(c.front) }), ans,
-          h("div", { class: "daily-acts" }, tog, h("a", { href: "#cartes", text: "Réviser mes cartes" })))) : null,
+          h("div", { class: "daily-acts" }, tog, h("a", { href: "#cartes", text: "Réviser mes cartes" }), window.LECONS && window.LECONS[c.s.n] ? h("a", { href: "#apprendre-" + c.s.n, text: "Revoir la leçon express" }) : null))) : null,
       q ? h("figure", { class: "daily-quote" },
         h("div", { class: "daily-eyebrow", text: "Citation du jour · " + date }),
         h("blockquote", { text: "« " + q[0] + " »" }), h("figcaption", { text: q[1] })) : null,
@@ -272,7 +272,7 @@
           h("div", { class: "fc-face fc-front" }, h("div", { class: "fc-meta" }, h("span", { class: "fc-chip", text: "Section " + c.s.n }), h("span", { class: "fc-box", text: st ? (st.b === 5 ? "Maîtrisée" : "Boîte " + st.b) : "Nouvelle" })),
             h("div", { class: "fc-text" }, h("div", { html: md(c.front) })), h("div", { class: "fc-hint", text: "Réfléchis, puis retourne la carte" })),
           h("div", { class: "fc-face fc-back" }, h("div", { class: "fc-meta" }, h("span", { class: "fc-chip", text: "Réponse" }), h("span", { class: "fc-box", text: c.s.title })),
-            h("div", { class: "fc-text" }, h("div", { html: md(c.back) })), h("a", { class: "fc-link", href: "#section-" + c.s.id, text: "Revoir la leçon de la section " + c.s.n }))));
+            h("div", { class: "fc-text" }, h("div", { html: md(c.back) })), h("a", { class: "fc-link", href: window.LECONS && window.LECONS[c.s.n] ? "#apprendre-" + c.s.n : "#section-" + c.s.id, text: "Revoir la leçon du chapitre " + c.s.n }))));
       card.addEventListener("click", (e) => { if (e.target.closest("a")) return; if (!dragMoved) flip(); });
       swipe(card);
       stage.replaceChildren(card);
