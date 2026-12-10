@@ -18,6 +18,7 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 - **Sans code de départ** : l'éditeur ne contient que le contexte (données fournies, code à corriger) et les noms exigés par la correction automatique ; on écrit tout le reste soi-même. Le livre garde ses codes de départ, avec les mêmes noms et les mêmes sorties.
 - **Indices progressifs**, et une solution consultable après 3 essais.
 - **Parcours à débloquer**, XP, niveaux et série de jours d'affilée.
+- **XP selon la difficulté** : chaque défi affiche Facile (10 XP), Moyen (20 à 40 XP) ou Difficile (50 ou 60 XP), généré par `outils/vivant/gen_difficulte.js` dans `js/data/difficulte.js`. Message d'accueil qui change selon le jour et l'heure, badge de niveau animé, et **visite guidée** au premier passage (à revoir depuis Paramètres).
 - **La flamme de série** : éteinte chaque nouveau jour, elle se rallume au premier défi réussi (chiffre toujours visible) ; plus intense après 10 jours, déchaînée après 20. 1 jour manqué : flamme gelée. 2 jours : mission de sauvetage (un ancien défi tiré au hasard, à refaire de mémoire). 3 jours : la série repart de 0.
 - **Rappels quotidiens** : notification du navigateur à l'heure choisie, ou événement quotidien à ajouter à son agenda (.ics).
 - **Paramètres** : thème clair, sombre ou automatique, taille du texte, animations, image de fond, taille du code et retour à la ligne, sons, lecteur de musique, méthode Git, rappels, sauvegarde et import de la progression.

@@ -17,7 +17,10 @@
   SECTIONS.forEach((s, i) => { s.n = i + 1; });
   const NB_SECTIONS = SECTIONS.length;
   const bookLabel = (s) => "Livre : " + s.book.charAt(0).toLowerCase() + s.book.slice(1);
-  const XP = { exercice: 10, mini: 25, projet: 50 };
+  const XP = { exercice: 10, mini: 25, projet: 50 }; // valeurs de secours si js/data/difficulte.js manque
+  // vivant : XP selon la difficulté du défi (Facile 10, Moyen 20-40, Difficile 50-60), voir js/data/difficulte.js.
+  const XPV = (c) => (window.DIFFICULTE && window.DIFFICULTE[c.id]) || XP[c.type];
+  const DIFF = (c) => (window.Vivant ? Vivant.diffPill(XPV(c)) : null);
   const LIVRE_PDF = "livre/Maitriser-Python.pdf";
   const TYPE_LABEL = { exercice: "Exercice", mini: "Mini-projet", projet: "Projet" };
   const LEVEL_XP = 150;
@@ -25,7 +28,9 @@
   const ALL = [];
   SECTIONS.forEach((s, si) => s.challenges.forEach((c, ci) => ALL.push({ ...c, section: s, si, ci })));
   const BY_ID = Object.fromEntries(ALL.map((c) => [c.id, c]));
-  const TOTAL_XP = ALL.reduce((a, c) => a + XP[c.type], 0);
+  const TOTAL_XP = ALL.reduce((a, c) => a + XPV(c), 0);
+  // Paliers : les premiers niveaux arrivent vite, le dernier (« Pythonnn ») quand tout le parcours est réussi.
+  const LV_T = LEVEL_TITLES.map((_, i) => (i === LEVEL_TITLES.length - 1 ? TOTAL_XP : Math.round(TOTAL_XP * Math.pow(i / (LEVEL_TITLES.length - 1), 1.5) / 10) * 10));
   /* Données propres au site (js/data/extra.js) : code de départ allégé, exemple exact de sortie,
      noms exigés, notions à maîtriser et pages du livre. Le livre, lui, garde son code de départ. */
   const EXTRA = window.EXTRA || {};
@@ -209,10 +214,14 @@
   const sectionCount = (s) => s.challenges.filter((c) => isDone(c.id)).length;
   function sectionUnlocked(s) { const i = SECTIONS.indexOf(s); return i === 0 || sectionDone(SECTIONS[i - 1]); }
   function challengeUnlocked(c) { return sectionUnlocked(c.section) && (c.ci === 0 || isDone(c.section.challenges[c.ci - 1].id)); }
-  const earnedXp = () => ALL.filter((c) => isDone(c.id)).reduce((a, c) => a + XP[c.type], 0);
+  const earnedXp = () => ALL.filter((c) => isDone(c.id)).reduce((a, c) => a + XPV(c), 0);
   const xp = () => earnedXp();
   const nextChallenge = () => ALL.find((c) => !isDone(c.id));
-  function level() { const x = xp(); const n = Math.floor(x / LEVEL_XP) + 1; return { n, title: LEVEL_TITLES[Math.min(n - 1, LEVEL_TITLES.length - 1)], into: x % LEVEL_XP }; }
+  function level() {
+    const x = xp(); let n = 1; while (n < LV_T.length && x >= LV_T[n]) n++;
+    const max = n >= LV_T.length, need = max ? 0 : LV_T[n] - LV_T[n - 1];
+    return { n, title: LEVEL_TITLES[n - 1], into: x - LV_T[n - 1], need, left: max ? 0 : LV_T[n] - x, max, nextTitle: max ? "" : LEVEL_TITLES[n] };
+  }
   /* ---------- série : la flamme ----------
      - Un jour compte quand au moins un défi est réussi ce jour-là (nouveau ou refait).
      - Chaque nouveau jour, la flamme est éteinte ; elle se rallume au premier défi réussi.
@@ -381,6 +390,8 @@
   /* ---------- à propos & FAQ ---------- */
   function viewAbout() {
     const faq = [
+      ["Je suis perdu : à quoi sert chaque bouton ?", "Lance la visite guidée : Paramètres (roue dentée en haut) puis « Revoir la visite ». En une minute, des bulles te montrent chaque bouton et chaque rubrique."],
+      ["Comment sont calculés les XP ?", "Chaque défi affiche sa difficulté. Facile : 10 XP. Moyen : 20, 30 ou 40 XP. Difficile : 50 ou 60 XP. Les XP font monter ton niveau ; le dernier niveau, « Pythonnn », s'obtient en réussissant tout le parcours."],
       ["Faut-il déjà savoir programmer ?", "Non. La section 1 part de zéro : afficher un texte, utiliser des variables, prendre des décisions. Chaque notion est expliquée avant d'être utilisée."],
       ["Il existe une version audio ?", "Oui : « Maîtriser Python, le podcast », un épisode par chapitre (onglet Podcast). L'épisode N correspond au chapitre N et à la section N. Le lecteur continue pendant que tu navigues, reprend là où tu t'étais arrêté, et chaque épisode peut être gardé sur ton appareil pour l'écouter sans connexion. C'est une voix de synthèse française ; le code n'est pas dicté mais expliqué."],
       ["Combien ça coûte ?", "Rien. Le site et le livre en PDF sont gratuits, sans publicité et sans compte à créer."],
@@ -455,22 +466,23 @@
     const lv = level(), nx = nextChallenge(), x = xp();
     const doneCount = Object.keys(S.done).filter((k) => BY_ID[k]).length;
     const v = h("section", { class: "view" });
+    const hi = homeGreeting(lv, nx, doneCount);
     const hero = h("div", { class: "hero" },
-      h("div", { class: "panel hello" },
-        h("div", { class: "eyebrow", text: new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) }),
-        h("h1", { html: "Salut <span>" + esc(S.name || "toi") + "</span>, prêt à coder ?" }),
+      h("div", { class: "panel hello", "data-slot": hi.slot },
+        hi.eyebrow, hi.h1, hi.sub, h("div", { class: "hi-code", "aria-hidden": "true", text: "while True:\n    coder()\n# niveau " + lv.n }),
         h("div", { class: "level" },
-          h("div", { class: "level-badge", text: String(lv.n) }),
+          h("div", { class: "lvl-wrap" }, hi.badge),
           h("div", { class: "level-info" },
             h("b", { text: "Niveau " + lv.n + " · " + lv.title }),
-            h("div", { class: "muted", style: "font-size:0.8667rem", text: lv.into + " / " + LEVEL_XP + " XP avant le niveau suivant" }),
-            h("div", { class: "bar" }, h("i", { style: "width:" + (lv.into / LEVEL_XP * 100) + "%" })))),
+            h("div", { class: "muted", style: "font-size:0.8667rem", text: lv.max ? "Niveau maximum atteint, bravo !" : lv.into + " / " + lv.need + " XP avant le niveau suivant" }),
+            h("div", { class: "bar" }, h("i", { style: "width:" + (lv.max ? 100 : lv.into / lv.need * 100) + "%" })),
+            lv.max ? null : h("div", { class: "lv-next", text: "Prochain : niveau " + (lv.n + 1) + " · " + lv.nextTitle + " (encore " + lv.left + " XP)" }))),
         h("div", { class: "stats" },
-          stat(streak(), "jours d'affilée"), stat(x, "XP sur " + TOTAL_XP), stat(doneCount + "/" + ALL.length, "défis réussis"), stat(SECTIONS.filter(sectionDone).length + "/" + SECTIONS.length, "sections terminées"))),
+          statI(I.flame, "s-flame", streak(), "jours d'affilée"), statI(I.star, "s-xp", x, "XP sur " + TOTAL_XP), statI(I.check, "s-done", doneCount + "/" + ALL.length, "défis réussis"), statI(I.book, "s-sec", SECTIONS.filter(sectionDone).length + "/" + SECTIONS.length, "sections terminées"))),
       h("div", { class: "panel continue" },
         h("div", { class: "eyebrow", text: nx ? "Ta prochaine étape" : "Parcours terminé" }),
         nx ? [
-          h("div", { class: "row" }, h("span", { class: "pill " + nx.type, text: TYPE_LABEL[nx.type] }), h("span", { class: "muted", style: "font-size:0.8667rem", text: "Section " + nx.section.n + " · " + nx.section.title + " · " + bookLabel(nx.section) })),
+          h("div", { class: "row", style: "flex-wrap:wrap" }, h("span", { class: "pill " + nx.type, text: TYPE_LABEL[nx.type] }), DIFF(nx), h("span", { class: "muted", style: "font-size:0.8667rem", text: "Section " + nx.section.n + " · " + nx.section.title + " · " + bookLabel(nx.section) })),
           h("h2", { text: nx.title }),
           h("p", { class: "muted", text: nx.section.goal }),
           h("a", { class: "btn go", href: "#defi-" + nx.id, html: I.play + "Continuer" }),
@@ -585,6 +597,24 @@
     return wrap;
   }
   const stat = (b, s) => h("div", { class: "stat" }, h("b", { text: String(b) }), h("span", { text: s }));
+  const statI = (ic, cls, b, s) => h("div", { class: "stat " + cls }, h("span", { class: "st-ic", "aria-hidden": "true", html: ic }), h("b", { text: String(b) }), h("span", { text: s }));
+  /* vivant : message d'accueil qui change selon le jour, le moment de la journée et ta progression. */
+  function homeGreeting(lv, nx, doneCount) {
+    const today = todayKey(); let last = null;
+    for (const k in S.days) if (k < today && dayDone(k) && (!last || k > last)) last = k;
+    const sec = nx && nx.section, ctx = { name: S.name, done: doneCount, streak: streak(), doneToday: dayDone(today), daysAway: last ? dayDiff(last, today) : 0,
+      lvLeft: lv.left, secLeft: sec ? sec.challenges.length - sectionCount(sec) : 0, secN: sec ? sec.n : 0 };
+    let salt = 0;
+    const g = window.Vivant ? Vivant.greet(ctx, salt) : { html: "Salut <span>" + esc(S.name || "toi") + "</span>, prêt à coder ?", sub: "", emoji: "👋", slot: "" };
+    const h1 = h("h1", { html: g.html }), sub = h("p", { class: "hi-sub", text: g.sub });
+    const emo = h("span", { class: "hi-emoji", role: "button", tabindex: "0", title: "Un autre message", "aria-label": "Changer le message d'accueil", text: g.emoji });
+    const again = () => { if (!window.Vivant) return; const n = Vivant.greet(ctx, ++salt); h1.innerHTML = n.html; Vivant.wordsIn(h1); Sfx.play("flip"); };
+    emo.addEventListener("click", again); emo.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); again(); } });
+    if (window.Vivant) Vivant.wordsIn(h1);
+    const badge = h("div", { class: "level-badge", title: "Niveau " + lv.n + " · " + lv.title, text: String(lv.n) });
+    if (window.Vivant) Vivant.badge(badge);
+    return { slot: g.slot, h1, sub: g.sub ? sub : null, badge, eyebrow: h("div", { class: "eyebrow" }, emo, h("span", { text: new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) })) };
+  }
 
   /* ---------- carte « flamme » de l'accueil ---------- */
   function streakCard() {
@@ -726,6 +756,7 @@
       setRow("Thème", "Le mode automatique suit le réglage de ton appareil.", seg("Thème", [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"]], P.theme, (x) => { P.theme = x; savePrefs(); })),
       setRow("Taille du texte", "Agrandis le texte pour lire plus confortablement.", seg("Taille du texte", [["small", "Petite"], ["normal", "Normale"], ["large", "Grande"], ["xlarge", "Très grande"]], P.text, (x) => { P.text = x; savePrefs(); })),
       setRow("Animations", "« Réduites » coupe les mouvements et les confettis.", seg("Animations", [["auto", "Automatiques"], ["reduce", "Réduites"]], P.motion, (x) => { P.motion = x; savePrefs(); })),
+      setRow("Visite guidée", "Revois la petite visite qui explique chaque bouton du site.", h("button", { class: "btn small", type: "button", text: "Revoir la visite", onclick: () => window.Vivant && Vivant.tour() })),
       setRow("Image de fond", "La constellation de code derrière les pages.", toggle("Image de fond", P.bg, (x) => { P.bg = x; savePrefs(); }))));
 
     // Éditeur
@@ -871,8 +902,8 @@
       const c = BY_ID[c0.id], st = isDone(c.id) ? "done" : challengeUnlocked(c) ? "available" : "locked";
       const a = h("a", { class: "chal " + st, href: st === "locked" ? "#section-" + s.id : "#defi-" + c.id },
         h("span", { class: "st", html: st === "done" ? I.check : st === "locked" ? I.lock : I.play }),
-        h("span", { class: "t" }, h("b", { text: c.title }), h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] })),
-        h("span", { class: "xp", text: "+" + XP[c.type] + " XP" }));
+        h("span", { class: "t" }, h("b", { text: c.title }), h("span", { class: "pills" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), DIFF(c))),
+        h("span", { class: "xp", text: "+" + XPV(c) + " XP" }));
       if (st === "locked") a.addEventListener("click", (e) => { e.preventDefault(); toast("Réussis d'abord le défi précédent."); });
       return a;
     }));
@@ -1009,7 +1040,7 @@
         h("b", { text: "Mission de sauvetage" }),
         h("p", { class: "muted", text: "Réécris ce défi de mémoire, sans regarder ton ancienne solution. Réussis-le aujourd'hui pour sauver ta série de " + S.mission.prev + " jour" + (S.mission.prev > 1 ? "s" : "") + "." }))) : null,
       h("div", { class: "panel" },
-        h("div", { class: "row" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), h("span", { class: "muted", style: "font-size:0.8667rem", text: "+" + XP[c.type] + " XP" }), h("div", { class: "spacer" }), isDone(c.id) ? h("span", { class: "pill win", text: "Réussi" }) : null),
+        h("div", { class: "row" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), DIFF(c), h("span", { class: "muted", style: "font-size:0.8667rem", text: "+" + XPV(c) + " XP" }), h("div", { class: "spacer" }), isDone(c.id) ? h("span", { class: "pill win", text: "Réussi" }) : null),
         h("h1", { style: "margin:10px 0 12px;font-size:1.6rem", text: c.title }),
         prereqBox(c),
         h("div", { class: "prompt md", html: md(c.prompt) }),
@@ -1151,7 +1182,8 @@
       confetti(unlockedSection || levelUp ? 2 : 1);
       modal((close) => [
         h("div", { class: "eyebrow", text: TYPE_LABEL[c.type] + " réussi" }),
-        h("div", { class: "big", text: first ? "+" + XP[c.type] + " XP" : "Bien joué" }),
+        h("div", { class: "big", text: first ? "+" + XPV(c) + " XP" : "Bien joué" }),
+        first && window.Vivant ? h("div", { style: "align-self:center" }, Vivant.diffPill(XPV(c))) : null,
         levelUp ? h("div", { class: "pill win", style: "align-self:center", text: "Niveau " + level().n + " · " + level().title }) : null,
         h("h2", { text: unlockedSection ? "Section " + nxt.section.n + " débloquée !" : first ? "Défi réussi !" : "Toujours correct !" }),
         fl.relit ? h("div", { class: "flame-line", "data-flame": "lit", "data-tier": fl.after.tier, html: FLAME_SVG + "<span>" + (fl.thawed ? "Flamme dégelée" : "Flamme rallumée") + " : " + fl.after.n + " jour" + (fl.after.n > 1 ? "s" : "") + " d'affilée" + (fl.after.n === 10 ? ", elle devient ardente !" : fl.after.n === 20 ? ", elle se déchaîne !" : "") + "</span>" }) : null,
@@ -1550,6 +1582,7 @@
   fire("ready");
   route();
   BOOTED = true;
+  if (window.Vivant) Vivant.autoTour(); // vivant : visite guidée, une seule fois
   if (!PN.welcome && !S.name && !localStorage.getItem(KEY + ":vu")) { try { localStorage.setItem(KEY + ":vu", "1"); } catch (e) {} onboarding(); }
   // Précharge Python en arrière-plan après l'affichage.
   setTimeout(() => PyRunner.warmup(), 1500);
