@@ -1,0 +1,36 @@
+/* Pythonnn — délais des mini-projets / projets et exercice d'entretien (outils/delais). */
+.delai { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); }
+.delai-ic { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--blue); background: color-mix(in srgb, var(--blue) 15%, transparent); }
+.delai-ic svg { width: 22px; height: 22px; }
+.delai.done { border-color: color-mix(in srgb, var(--ok, #2ecc71) 45%, var(--line)); }
+.delai.done .delai-ic { color: var(--ok, #2ecc71); background: color-mix(in srgb, var(--ok, #2ecc71) 15%, transparent); }
+.delai.late .delai-ic, .delai.late { color: inherit; border-color: color-mix(in srgb, var(--warn, #f39c12) 50%, var(--line)); }
+.delai.late .delai-ic { color: var(--warn, #f39c12); background: color-mix(in srgb, var(--warn, #f39c12) 15%, transparent); }
+.cd { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; }
+.cd[data-late] { color: var(--warn, #f39c12); }
+.cd-big .cd { font-size: 1.7rem; letter-spacing: 0.02em; line-height: 1.2; }
+.delai-bar { margin: 4px 0 2px; }
+.delai-bar > i { transition: width 1s linear; }
+.delai p.muted { font-size: 0.8667rem; margin: 0; }
+.delai-chip { display: inline-flex; align-items: center; gap: 4px; }
+.delai-chip svg { width: 13px; height: 13px; }
+.delai-chip.on { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+.delai-chip .cd { font-weight: 600; font-size: 0.8rem; }
+.cd-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.8667rem; color: var(--fg-2, inherit); margin-top: 2px; }
+.cd-line svg { width: 16px; height: 16px; vertical-align: -3px; color: var(--blue); }
+.delai-pill { display: inline-flex; align-items: center; gap: 6px; }
+.delai-pill svg { width: 15px; height: 15px; }
+.pill.late { color: var(--warn, #f39c12); border-color: color-mix(in srgb, var(--warn, #f39c12) 50%, transparent); }
+.entretien { border-color: color-mix(in srgb, var(--blue) 50%, var(--line)); background: color-mix(in srgb, var(--blue) 7%, var(--surface)); }
+.entretien .mission-ic { color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, transparent); }
+/* exercices flash */
+.flash-list { display: grid; gap: 6px; margin: 6px 0 2px; }
+.flash-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); text-decoration: none; font-size: 0.8667rem; }
+.flash-item:hover { border-color: var(--blue); }
+.flash-item .st { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--blue); }
+.flash-item .st svg { width: 12px; height: 12px; }
+.flash-item.ok .st { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.flash-item.ok { color: var(--fg-2); }
+.flash-item .pill.new { margin-left: auto; color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 50%, transparent); font-size: 0.7rem; }
+.pill.flash { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 50%, transparent); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.flash-hints { display: flex; flex-direction: column; gap: 8px; }

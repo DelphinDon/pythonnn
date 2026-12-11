@@ -230,6 +230,9 @@
     out.journal = Object.values(J).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     if (O.flameFrom && N.flameFrom) out.flameFrom = O.flameFrom < N.flameFrom ? O.flameFrom : N.flameFrom;
     if ("mission" in N) out.mission = N.mission; else delete out.mission;
+    // délais : on garde le compte à rebours lancé en premier, et la date de livraison connue.
+    out.chantiers = Object.assign({}, N.chantiers);
+    for (const k in O.chantiers || {}) { const a = O.chantiers[k], b = out.chantiers[k]; out.chantiers[k] = !b ? a : Object.assign({}, b, a.from < b.from ? { from: a.from, end: a.end } : {}, { done: b.done || a.done }); }
     if (O.notified && N.notified) out.notified = O.notified > N.notified ? O.notified : N.notified;
     out.u = Math.max(lu, ru) || undefined;
     if (O.resetAt || N.resetAt) out.resetAt = Math.max(O.resetAt || 0, N.resetAt || 0);

@@ -290,6 +290,270 @@
     return { before, after, relit: !before.doneToday, thawed: before.gap === 1, saved: isMission && before.gap === 2 };
   }
   checkStreak();
+  /* >>> delais (outils/delais/bloc_app.js : ne pas modifier ici) */
+  /* ---------- délais : mini-projets et projets (outils/delais) ----------
+     Un mini-projet ou un projet ne se fait pas en quelques minutes : il a un délai selon sa difficulté,
+     avec un compte à rebours en temps réel lancé à sa première ouverture. Pendant ce temps, un
+     « exercice d'entretien » par jour (un ancien exercice à refaire de mémoire) garde la flamme. */
+  I.clock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>';
+  function DELAI_J(c) {
+    const x = XPV(c);
+    if (c.type === "mini") return x <= 30 ? 1 : x <= 50 ? 2 : 3;
+    if (c.type === "projet") return x <= 40 ? 3 : x <= 50 ? 4 : 5;
+    return 0;
+  }
+  const jours = (n) => n + " jour" + (n > 1 ? "s" : "");
+  const pad2 = (n) => String(n).padStart(2, "0");
+  function fmtDur(ms) {
+    const m = Math.max(1, Math.round(ms / 6e4)), d = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
+    return d ? d + " j" + (hh ? " " + hh + " h" : "") : hh ? hh + " h" + (mm ? " " + pad2(mm) : "") : mm + " min";
+  }
+  function fmtLeft(ms) {
+    const a = Math.abs(ms), s = Math.floor(a / 1000), d = Math.floor(s / 86400);
+    const t = (d ? d + " j " : "") + pad2(Math.floor((s % 86400) / 3600)) + ":" + pad2(Math.floor((s % 3600) / 60)) + ":" + pad2(s % 60);
+    return ms < 0 ? "en retard de " + t : t;
+  }
+  function cdEl(end) { const ms = end - Date.now(); return h("span", { class: "cd", "data-cd-end": end, "data-late": ms < 0 ? "1" : null, text: fmtLeft(ms) }); }
+  setInterval(() => {
+    const now = Date.now();
+    document.querySelectorAll("[data-cd-end]").forEach((el) => {
+      const ms = +el.dataset.cdEnd - now; el.textContent = fmtLeft(ms);
+      if (ms < 0) el.dataset.late = "1"; else delete el.dataset.late;
+    });
+    document.querySelectorAll("[data-cd-bar]").forEach((el) => {
+      const [a, b] = el.dataset.cdBar.split(","); el.style.width = Math.min(100, Math.max(0, (now - a) / (b - a) * 100)) + "%";
+    });
+  }, 1000);
+  const chantiers = () => (S.chantiers = S.chantiers || {});
+  function startChantier(c) {
+    const n = DELAI_J(c);
+    if (!n || isDone(c.id) || chantiers()[c.id] || !challengeUnlocked(c)) return;
+    const now = Date.now();
+    S.chantiers[c.id] = { from: now, end: now + n * 864e5 }; save(true);
+    setTimeout(() => toast("Compte à rebours lancé : tu as " + jours(n) + " pour ce " + TYPE_LABEL[c.type].toLowerCase() + "."), 400);
+  }
+  function finishChantier(c) {
+    const r = chantiers()[c.id]; if (!r || r.done) return null;
+    r.done = Date.now(); save(true);
+    return { took: r.done - r.from, late: r.done > r.end ? r.done - r.end : 0 };
+  }
+  function chantierActif() {
+    const c = nextChallenge(); if (!c || !DELAI_J(c)) return null;
+    const r = chantiers()[c.id]; if (!r || r.done) return null;
+    return { c, ch: r, late: Date.now() > r.end };
+  }
+  function pickEntretien(not) {
+    const done = ALL.filter((c) => isDone(c.id) && c.id !== not && !(S.mission && S.mission.cid === c.id));
+    const ex = done.filter((c) => c.type === "exercice"), list = ex.length ? ex : done.filter((c) => c.type !== "projet");
+    return list.length ? list[(Math.random() * list.length) | 0].id : null;
+  }
+  // Un exercice d'entretien par jour, tant qu'un mini-projet ou projet est en cours.
+  function ensureEntretien() {
+    const today = todayKey(), e = S.entretien;
+    if (e && (e.day !== today || !BY_ID[e.cid])) {
+      if (e.started && !e.done && e.backup !== undefined && BY_ID[e.cid]) S.code[e.cid] = e.backup;
+      delete S.entretien; save(true);
+    }
+    if (!S.entretien && chantierActif() && !flameState().rescue) {
+      const cid = pickEntretien();
+      if (cid) { S.entretien = { day: today, cid, started: false, tries: 0 }; save(true); }
+    }
+    return S.entretien && BY_ID[S.entretien.cid] ? S.entretien : null;
+  }
+  function entretienFor(c) { const e = ensureEntretien(); return !!(e && e.cid === c.id); }
+  function entretienPanel() {
+    const e = S.entretien, ch = chantierActif();
+    return h("div", { class: "panel mission compact entretien" }, h("div", { class: "mission-ic", html: I.flame }), h("div", { class: "mission-txt" },
+      h("b", { text: e.done ? "Exercice d'entretien réussi" : "Exercice d'entretien du jour" }),
+      h("p", { class: "muted", text: e.done ? "Ta flamme est gardée pour aujourd'hui." : "Refais cet ancien exercice de mémoire, depuis le code de départ. Le réussir garde ta flamme allumée pendant que tu avances sur ton projet." }),
+      ch ? h("a", { class: "linkbtn", href: "#defi-" + ch.c.id, text: "Retour au projet « " + ch.c.title + " »" }) : null));
+  }
+  function delaiPanel(c) {
+    const n = DELAI_J(c); if (!n) return null;
+    const r = chantiers()[c.id];
+    if (isDone(c.id) || (r && r.done)) {
+      if (!r || !r.done) return null;
+      const late = r.done > r.end;
+      return h("div", { class: "panel delai done" + (late ? " late" : "") },
+        h("div", { class: "delai-ic", html: I.clock }),
+        h("div", { class: "mission-txt" }, h("b", { text: late ? "Livré avec " + fmtDur(r.done - r.end) + " de retard" : "Livré dans les temps" }),
+          h("p", { class: "muted", text: "Délai : " + jours(n) + " · terminé en " + fmtDur(r.done - r.from) + "." })));
+    }
+    if (!r) return null;
+    ensureFlash();
+    const e = flashDuJour() ? null : ensureEntretien();
+    return h("div", { class: "panel delai" },
+      h("div", { class: "delai-ic", html: I.clock }),
+      h("div", { class: "mission-txt" },
+        h("div", { class: "eyebrow", text: "Délai : " + jours(n) + " · " + (Date.now() > r.end ? "dépassé" : "temps restant") }),
+        h("div", { class: "cd-big" }, cdEl(r.end)),
+        h("div", { class: "bar delai-bar" }, h("i", { "data-cd-bar": r.from + "," + r.end, style: "width:" + Math.min(100, (Date.now() - r.from) / (r.end - r.from) * 100) + "%" })),
+        h("p", { class: "muted", text: "Prends ton temps : pas besoin de tout finir aujourd'hui. Avance par étapes (lis l'énoncé, écris une fonction, teste-la), ton code est enregistré à chaque frappe." }),
+        flashList(c, r),
+        !flashDuJour() && e && !e.done ? h("p", { class: "muted" }, "Pour garder ta flamme, fais l'exercice d'entretien du jour : ", h("a", { href: "#defi-" + e.cid, text: "« " + BY_ID[e.cid].title + " »" }), ".")
+          : !flashDuJour() && e && e.done ? h("p", { class: "muted", text: "Exercice d'entretien du jour réussi : ta flamme est gardée." }) : null));
+  }
+  function delaiChip(c) {
+    const n = DELAI_J(c); if (!n) return null;
+    const r = chantiers()[c.id];
+    if (!isDone(c.id) && r && !r.done) return h("span", { class: "pill delai-chip on", title: "Temps restant", html: I.clock }, cdEl(r.end));
+    return h("span", { class: "pill delai-chip", title: "Délai pour ce " + TYPE_LABEL[c.type].toLowerCase(), html: I.clock + jours(n) });
+  }
+  // Carte flamme de l'accueil pendant un mini-projet ou projet.
+  function chantierCard(f, cur) {
+    const ch = chantierActif(); if (!ch || f.rescue) return null;
+    ensureFlash();
+    const fx = flashDuJour(), e = fx ? null : ensureEntretien(), ec = e && BY_ID[e.cid], n = DELAI_J(ch.c);
+    const line = h("div", { class: "cd-line" }, h("span", { html: I.clock }),
+      h("span", { text: ch.c.title + " · " + (ch.late ? "" : "reste ") }), cdEl(ch.ch.end));
+    if (f.doneToday) return Object.assign({}, cur, { line });
+    const out = { line, actions: [] };
+    out.eyebrow = (f.state === "frozen" ? "Flamme gelée · " : "") + TYPE_LABEL[ch.c.type] + " en cours";
+    out.title = f.n ? "Garde ta série de " + jours(f.n) + " pendant ton projet" : "Allume ta flamme pendant ton projet";
+    out.text = "Ce " + TYPE_LABEL[ch.c.type].toLowerCase() + " demande du temps : tu as " + jours(n) + " pour le terminer, pas besoin de tout faire aujourd'hui. "
+      + (fx ? "Pour garder ta flamme, un nouvel exercice flash vient d'apparaître : « " + fx.title.replace(/^Flash [\d.]+ · /, "") + " ». Il est court et inédit, il te fait pratiquer pendant que tu réfléchis au projet." : ec ? "Pour garder ta flamme, réussis l'exercice d'entretien du jour : « " + ec.title + " » (section " + ec.section.n + "), à refaire de mémoire en quelques minutes." : "Réussis un défi aujourd'hui pour garder ta flamme.")
+      + (ch.late ? " Le délai est dépassé, mais rien n'est perdu : continue à ton rythme." : "");
+    if (fx) out.actions.push(h("a", { class: "btn go", href: "#flash-" + fx.id, html: I.play + "Exercice flash du jour" }));
+    else if (ec) out.actions.push(h("a", { class: "btn go", href: "#defi-" + ec.id, html: I.play + "Exercice d'entretien" }));
+    out.actions.push(h("a", { class: "btn" + (fx || ec ? " ghost" : " go"), href: "#defi-" + ch.c.id, text: "Continuer le projet" }));
+    if (!fx && e && !e.started) out.actions.push(h("button", { class: "btn small ghost", type: "button", text: "Un autre exercice", onclick: () => { const x = pickEntretien(e.cid); if (x) { e.cid = x; save(true); route(); } } }));
+    return out;
+  }
+  /* Exercices flash : de NOUVEAUX petits exercices (js/data/flash.js, 5 par section). Pendant un
+     mini-projet ou un projet, un nouvel exercice flash apparaît chaque jour (d'abord ceux de la
+     section, puis ceux des sections d'avant). Le réussir garde la flamme ; il ne donne pas d'XP. */
+  const FLASH = window.FLASH || {};
+  const FL_BY = {}; for (const n in FLASH) FLASH[n].forEach((x) => { FL_BY[x.id] = Object.assign({ sn: +n }, x); });
+  const flashFait = (id) => !!(S.flash && S.flash[id]);
+  const flashPris = () => { const o = {}; for (const k in chantiers()) (S.chantiers[k].fx || []).forEach((id) => (o[id] = 1)); return o; };
+  function ensureFlash() {
+    const ch = chantierActif(); if (!ch) return null;
+    const r = ch.ch, today = todayKey();
+    if (r.fd === today) return r;
+    const pris = flashPris(), sn = ch.c.section.n;
+    const ordre = [sn]; for (let k = sn - 1; k >= 1; k--) ordre.push(k);
+    let pick = null;
+    for (const k of ordre) { pick = (FLASH[k] || []).find((x) => !pris[x.id] && !flashFait(x.id)); if (pick) break; }
+    r.fd = today;
+    if (pick) { r.fx = (r.fx || []).concat(pick.id); r.fxd = today; }
+    save(true);
+    return r;
+  }
+  // L'exercice flash apparu aujourd'hui (ou, à défaut, un flash débloqué pas encore réussi).
+  function flashDuJour() {
+    const ch = chantierActif(); if (!ch) return null;
+    const ids = ch.ch.fx || [];
+    const todo = ids.filter((id) => FL_BY[id] && !flashFait(id));
+    const id = ch.ch.fxd === todayKey() && ids.length && !flashFait(ids[ids.length - 1]) ? ids[ids.length - 1] : todo[todo.length - 1];
+    return id ? FL_BY[id] : null;
+  }
+  function flashList(c, r) {
+    const ids = (r.fx || []).filter((id) => FL_BY[id]); if (!ids.length) return null;
+    return h("div", { class: "flash-list" },
+      h("div", { class: "eyebrow", text: "Exercices flash · un nouveau chaque jour" }),
+      ids.map((id) => { const x = FL_BY[id], ok = flashFait(id), neuf = !ok && r.fxd === todayKey() && id === ids[ids.length - 1];
+        return h("a", { class: "flash-item" + (ok ? " ok" : ""), href: "#flash-" + id }, h("span", { class: "st", html: ok ? I.check : I.play }), h("span", { text: x.title }), neuf ? h("span", { class: "pill new", text: "Nouveau" }) : null); }));
+  }
+  function viewFlash(id) {
+    const x = FL_BY[id];
+    if (!x || !(flashFait(id) || flashPris()[id])) { toast("Cet exercice flash n'est pas encore apparu."); return null; }
+    PyRunner.warmup();
+    const ch = chantierActif(), essais = () => (S.flashTries && S.flashTries[id]) || 0;
+    const v = h("section", { class: "view" });
+    v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›",
+      ch ? h("a", { href: "#defi-" + ch.c.id, text: ch.c.title }) : h("span", { text: "Exercices flash" }), "›", h("span", { text: x.title })));
+    const hintsBox = h("div", { class: "flash-hints" }), solBox = h("div");
+    let nh = 0;
+    const hintBtn = h("button", { class: "btn small", type: "button", html: I.bulb + "Un indice ?", onclick: () => { nh++; paintHints(); Sfx.play("hint"); } });
+    function paintHints() {
+      hintsBox.replaceChildren(...x.hints.slice(0, nh).map((t) => h("div", { class: "hint", html: "<b>Indice.</b> " + md(t) })));
+      hintBtn.hidden = nh >= x.hints.length;
+      solBox.replaceChildren();
+      if (flashFait(id) || essais() >= 3) {
+        const pre = h("pre", { class: "code", html: highlight(x.solution), hidden: true });
+        const b = h("button", { class: "btn small ghost", type: "button", text: "Voir une solution", onclick: () => { pre.hidden = !pre.hidden; b.textContent = pre.hidden ? "Voir une solution" : "Cacher la solution"; } });
+        solBox.append(h("div", { style: "display:flex;flex-direction:column;gap:8px" }, b, pre));
+      }
+    }
+    const results = h("div", { "aria-live": "polite" });
+    v.append(h("div", { class: "chal-layout" },
+      h("div", { class: "chal-side" },
+        h("div", { class: "panel mission compact entretien" }, h("div", { class: "mission-ic", html: I.flame }), h("div", { class: "mission-txt" },
+          h("b", { text: flashFait(id) ? "Exercice flash réussi" : "Exercice flash" }),
+          h("p", { class: "muted", text: "Un petit exercice nouveau, à faire en quelques minutes pendant ton projet. Le réussir garde ta flamme allumée aujourd'hui (il ne donne pas d'XP)." }),
+          ch ? h("div", { class: "cd-line" }, h("span", { html: I.clock }), h("span", { text: ch.c.title + " · " + (ch.late ? "" : "reste ") }), cdEl(ch.ch.end)) : null)),
+        h("div", { class: "panel" },
+          h("div", { class: "row" }, h("span", { class: "pill flash", text: "Exercice flash" }), h("span", { class: "muted", style: "font-size:0.8667rem", text: "Section " + x.sn }), h("div", { class: "spacer" }), flashFait(id) ? h("span", { class: "pill win", text: "Réussi" }) : null),
+          h("h1", { style: "margin:10px 0 12px;font-size:1.5rem", text: x.title }),
+          h("div", { class: "prompt md", html: md(x.prompt) }),
+          h("div", { class: "row", style: "margin-top:16px" }, hintBtn),
+          h("div", { style: "margin-top:10px;display:flex;flex-direction:column;gap:10px" }, hintsBox, solBox)),
+        results)));
+    paintHints();
+    const host = h("div", { class: "editor-host" });
+    S.code = S.code || {};
+    const initial = S.code[id] != null ? S.code[id] : x.starter;
+    let editor = null, ta = null;
+    const getCode = () => (editor ? editor.getValue() : ta.value);
+    const checkBtn = h("button", { class: "btn go", type: "button", html: I.check + "Vérifier" });
+    const resetBtn = h("button", { class: "btn small ghost", type: "button", text: "Réinitialiser", onclick: () => { if (editor) editor.setValue(x.starter); else ta.value = x.starter; S.code[id] = x.starter; save(); } });
+    const consoleEl = h("pre", { class: "console", html: '<span class="placeholder">La sortie de ton programme s\'affichera ici.</span>' });
+    v.querySelector(".chal-layout").append(h("div", { class: "panel editor-panel" },
+      h("div", { class: "editor-top" }, h("div", { class: "dots", html: "<i></i><i></i><i></i>" }), h("span", { class: "file", text: "flash_" + x.id.slice(1).replace("-", "_") + ".py" })),
+      host,
+      h("div", { class: "editor-actions" }, checkBtn, h("span", { class: "kbd", text: "Ctrl + Entrée pour vérifier" }), h("div", { class: "spacer" }), resetBtn),
+      consoleEl));
+    requestAnimationFrame(() => {
+      if (window.CodeMirror) {
+        editor = CodeMirror(host, { value: initial, mode: "python", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, matchBrackets: true, autoCloseBrackets: true, lineWrapping: !!P.edWrap, viewportMargin: Infinity,
+          extraKeys: { Tab: (cm) => (cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end")), "Ctrl-Enter": () => check(), "Cmd-Enter": () => check() } });
+        editor.on("change", () => { S.code[id] = editor.getValue(); save(); });
+      } else {
+        ta = h("textarea", { class: "fallback", spellcheck: "false", "aria-label": "Ton code Python" }); ta.value = initial; host.append(ta);
+        ta.addEventListener("input", () => { S.code[id] = ta.value; save(); });
+        ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); check(); } });
+      }
+    });
+    const row = (t) => h("div", { class: "test " + (t.ok ? "ok" : "ko") }, h("span", { class: "ic", text: t.ok ? "✓" : "✗" }),
+      h("div", { style: "min-width:0" }, h("code", { text: t.label }), t.ok ? null : h("div", { class: "det", text: t.error ? "Erreur " + t.error.type + " : " + t.error.message + (t.error.explain ? "\n" + t.error.explain : "") : "Attendu : " + t.expected + "\nObtenu  : " + (t.got || "(rien)") })));
+    async function check() {
+      if (checkBtn.disabled) return;
+      checkBtn.disabled = true; checkBtn.lastChild.textContent = "Vérification…";
+      const r = await PyRunner.test(getCode(), x.test);
+      checkBtn.disabled = false; checkBtn.lastChild.textContent = "Vérifier";
+      consoleEl.textContent = (r.stdout || "") + (r.error ? (r.stdout ? "\n" : "") + r.error.type + (r.error.line ? " (ligne " + r.error.line + ")" : "") + " : " + r.error.message : "");
+      if (!r.ok) {
+        if (r.stage !== "internal") { S.flashTries = S.flashTries || {}; S.flashTries[id] = essais() + 1; save(); paintHints(); Sfx.play("error"); }
+        const n = (r.tests || []).filter((t) => t.ok).length;
+        results.replaceChildren(h("div", { class: "verdict err shake" },
+          h("div", { class: "head", html: I.x + (r.error && !(r.tests || []).length ? esc(r.error.type + (r.error.line ? " à la ligne " + r.error.line : "")) : "Pas encore : " + n + " / " + (r.tests || []).length + " tests réussis") }),
+          r.error && !(r.tests || []).length && r.error.explain ? h("p", { class: "muted", text: r.error.explain }) : null,
+          h("div", { class: "tests" }, (r.tests || []).map(row))));
+        return;
+      }
+      const first = !flashFait(id);
+      if (first) { S.flash = S.flash || {}; S.flash[id] = { at: new Date().toISOString() }; bumpDay("a"); }
+      const fl = flameOnSuccess(false);
+      results.replaceChildren(h("div", { class: "verdict ok" }, h("div", { class: "head", html: I.check + "Tous les tests sont réussis" }), h("div", { class: "tests" }, (r.tests || []).map(row))));
+      renderTop("parcours"); paintHints(); Sfx.play("success"); confetti(1);
+      const ch2 = chantierActif(), autre = ch2 && (ch2.ch.fx || []).find((k) => k !== id && FL_BY[k] && !flashFait(k));
+      modal((close) => [
+        h("div", { class: "eyebrow", text: "Exercice flash réussi" }),
+        h("div", { class: "flame-modal", "data-flame": "lit", "data-tier": fl.after.tier, html: FLAME_SVG }),
+        h("h2", { text: "Flamme gardée : " + jours(fl.after.n) + " d'affilée" }),
+        h("p", { class: "muted", text: ch2 ? "Ta série est à l'abri pour aujourd'hui. Demain, un nouvel exercice flash apparaîtra. Tu peux maintenant avancer sur « " + ch2.c.title + " »." : "Ta série est à l'abri pour aujourd'hui." }),
+        ch2 ? h("div", { class: "cd-line", style: "justify-content:center" }, h("span", { html: I.clock }), h("span", { text: "Temps restant :" }), cdEl(ch2.ch.end)) : null,
+        h("div", { class: "actions" },
+          autre ? h("a", { class: "btn ghost", href: "#flash-" + autre, onclick: close, text: "Un autre exercice flash" }) : h("a", { class: "btn ghost", href: "#accueil", onclick: close, text: "Accueil" }),
+          ch2 ? h("a", { class: "btn go", href: "#defi-" + ch2.c.id, onclick: close, text: "Continuer le projet" }) : null),
+      ]);
+    }
+    checkBtn.addEventListener("click", check);
+    cleanup = () => save(true);
+    return v;
+  }
+  PN.views.flash = (rest) => ({ node: viewFlash(rest), view: "parcours" });
+  /* <<< delais */
 
   /* ---------- en-tête ---------- */
   // apprentissage : onglet Python Express (js/apprentissage.js) ; Podcast et Musique réunis dans « Écoute ».
@@ -419,6 +683,7 @@
       ["Où sont enregistrés mes progrès ?", "Uniquement dans ton navigateur, sur ton appareil. Pour changer d'appareil, utilise « Exporter ma progression » dans les Paramètres (roue dentée en haut), puis « Importer » sur l'autre appareil."],
       ["Comment marche la flamme ?", "Chaque jour, ta flamme commence éteinte et se rallume dès que tu réussis un défi. Le chiffre à côté compte tes jours d'affilée. Après 10 jours, elle devient plus intense ; après 20 jours, elle se déchaîne."],
       ["Que se passe-t-il si je rate un jour ?", "1 jour manqué : ta flamme est gelée, mais la série tient ; un défi réussi le lendemain la dégèle. 2 jours manqués : une mission de sauvetage apparaît sur l'accueil (un ancien défi tiré au hasard, à refaire de mémoire le jour même) pour garder ta série. 3 jours manqués : la série est perdue et repart de 0. Tes défis réussis et tes XP ne sont jamais retirés."],
+      ["Pourquoi les mini-projets et projets ont-ils un délai ?", "Un projet ne se boucle pas en quelques minutes comme un exercice. Chaque mini-projet a donc 1 à 3 jours, et chaque étape d'un grand projet 3 à 5 jours, selon sa difficulté. Le compte à rebours démarre quand tu ouvres le défi pour la première fois. Pendant ce temps, un nouvel exercice flash apparaît chaque jour (un petit exercice inédit sur les notions de la section, quelques minutes) : le réussir garde ta flamme allumée. S'il n'en reste plus, l'accueil te propose un ancien exercice à refaire de mémoire. Si le délai est dépassé, rien n'est perdu : tu continues, le compteur affiche simplement le retard."],
       ["Peut-on installer Pythonnn comme une application ?", "Oui. Dans les Paramètres, section « Application », un bouton l'installe sur ton ordinateur ou ton téléphone (Android, ou iPhone via Partager puis « Sur l'écran d'accueil »). Il s'ouvre alors en plein écran, comme une vraie application."],
       ["Combien de temps faut-il ?", "À raison de quelques heures par semaine, compte quelques mois pour tout le parcours. Mieux vaut un peu chaque jour qu'une longue séance par semaine."],
       ["Ça marche sur téléphone ?", "Oui, tout le site fonctionne sur téléphone. Pour écrire beaucoup de code, un ordinateur reste plus confortable."],
@@ -685,6 +950,8 @@
       text = f.n ? "Nouveau jour, flamme éteinte. Réussis un défi aujourd'hui pour la rallumer et faire grandir ta série." : "Réussis un défi aujourd'hui, puis reviens chaque jour : ta flamme grandit avec ta série (plus intense après 10 jours, déchaînée après 20).";
       actions = [goBtn];
     }
+    const chx = chantierCard(f, { eyebrow, title, text, actions });
+    if (chx) ({ eyebrow, title, text, actions } = chx);
     if (f.state !== "lit" && !f.rescue && !P.remind) actions.push(h("a", { class: "btn small ghost", href: "#parametres", html: I.bell + "Me le rappeler chaque jour" }));
     const steps = [1, 10, 20].map((t) => h("span", { class: "fl-step" + (f.n >= t ? " on" : ""), text: t === 1 ? "Allumée" : t === 10 ? "10 j · ardente" : "20 j · déchaînée" }));
     return h("div", { class: "panel flame-card", "data-flame": f.rescue && !f.doneToday ? "rescue" : f.state, "data-tier": f.tier },
@@ -694,6 +961,7 @@
         h("h2", { text: title }),
         h("p", { class: "muted", text: text }),
         h("div", { class: "fl-steps" }, steps),
+        chx ? chx.line : null,
         actions.filter(Boolean).length ? h("div", { class: "row", style: "margin-top:4px" }, actions) : null));
   }
 
@@ -844,7 +1112,7 @@
       permTxt,
       h("details", { class: "set-more" }, h("summary", { text: "Comment fonctionnent les rappels ?" }),
         h("p", { class: "muted", text: "Pythonnn n'a pas de serveur et ne connaît ni ton adresse e-mail ni ton téléphone : c'est ce qui protège ta vie privée. Les notifications sont donc envoyées par ton navigateur lui-même, quand Pythonnn est ouvert, même dans un autre onglet, ou installé comme application. Sur iPhone, elles demandent d'installer l'application. Pour un rappel garanti chaque jour, même téléphone verrouillé, ajoute l'événement à ton agenda." }),
-        h("p", { class: "muted", text: "La règle de la flamme : chaque jour où tu réussis au moins un défi compte. 1 jour manqué : flamme gelée, un défi le lendemain la dégèle. 2 jours manqués : une mission de sauvetage (un ancien défi à refaire de mémoire) garde ta série. 3 jours manqués : la série repart de 0." }))));
+        h("p", { class: "muted", text: "La règle de la flamme : chaque jour où tu réussis au moins un défi compte. 1 jour manqué : flamme gelée, un défi le lendemain la dégèle. 2 jours manqués : une mission de sauvetage (un ancien défi à refaire de mémoire) garde ta série. 3 jours manqués : la série repart de 0. Pendant un mini-projet ou un projet (1 à 5 jours selon la difficulté), un nouvel exercice flash apparaît chaque jour : le réussir suffit à garder ta flamme." }))));
 
     // Application
     const installBox = h("div", { id: "installBox", class: "install-box" });
@@ -936,7 +1204,7 @@
       const c = BY_ID[c0.id], st = isDone(c.id) ? "done" : challengeUnlocked(c) ? "available" : "locked";
       const a = h("a", { class: "chal " + st, href: st === "locked" ? "#section-" + s.id : "#defi-" + c.id },
         h("span", { class: "st", html: st === "done" ? I.check : st === "locked" ? I.lock : I.play }),
-        h("span", { class: "t" }, h("b", { text: c.title }), h("span", { class: "pills" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), DIFF(c))),
+        h("span", { class: "t" }, h("b", { text: c.title }), h("span", { class: "pills" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), DIFF(c), delaiChip(c))),
         h("span", { class: "xp", text: "+" + XPV(c) + " XP" }));
       if (st === "locked") a.addEventListener("click", (e) => { e.preventDefault(); toast("Réussis d'abord le défi précédent."); });
       return a;
@@ -1044,6 +1312,9 @@
     const s = c.section, isIO = c.test.kind === "io";
     checkStreak();
     const repairing = !!(S.mission && S.mission.cid === c.id);
+    const entr = !repairing && entretienFor(c);
+    if (entr && !S.entretien.started) { S.entretien.started = true; S.entretien.backup = S.code[c.id]; S.entretien.tries = 0; S.code[c.id] = START(c); save(true); }
+    startChantier(c);
     if (repairing && !S.mission.started) { S.mission.started = true; S.mission.backup = S.code[c.id]; S.mission.tries = 0; S.code[c.id] = START(c); save(true); }
     const v = h("section", { class: "view" });
     v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›", h("a", { href: "#section-" + s.id, text: "Section " + s.n + " · " + s.title }), "›", h("span", { text: c.title })));
@@ -1058,7 +1329,7 @@
       hintBtn.hidden = n >= c.hints.length;
       hintBtn.lastChild.textContent = n ? "Indice suivant" : "Un indice ?";
       solBox.replaceChildren();
-      if (repairing ? (S.mission && S.mission.tries >= 3) : (isDone(c.id) || tries() >= 3)) {
+      if (repairing ? (S.mission && S.mission.tries >= 3) : entr ? ((S.entretien.tries || 0) >= 3 || S.entretien.done) : (isDone(c.id) || tries() >= 3)) {
         const pre = h("pre", { class: "code", html: highlight(c.solution), hidden: true });
         const b = h("button", { class: "btn small ghost", type: "button", text: isDone(c.id) && !repairing ? "Voir une solution possible" : "Bloqué ? Voir une solution" });
         b.addEventListener("click", () => { pre.hidden = !pre.hidden; b.textContent = pre.hidden ? "Voir une solution" : "Cacher la solution"; });
@@ -1073,6 +1344,8 @@
       repairing ? h("div", { class: "panel mission compact" }, h("div", { class: "mission-ic", html: I.flame }), h("div", { class: "mission-txt" },
         h("b", { text: "Mission de sauvetage" }),
         h("p", { class: "muted", text: "Réécris ce défi de mémoire, sans regarder ton ancienne solution. Réussis-le aujourd'hui pour sauver ta série de " + S.mission.prev + " jour" + (S.mission.prev > 1 ? "s" : "") + "." }))) : null,
+      entr ? entretienPanel() : null,
+      delaiPanel(c),
       h("div", { class: "panel" },
         h("div", { class: "row" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), DIFF(c), h("span", { class: "muted", style: "font-size:0.8667rem", text: "+" + XPV(c) + " XP" }), h("div", { class: "spacer" }), isDone(c.id) ? h("span", { class: "pill win", text: "Réussi" }) : null),
         h("h1", { style: "margin:10px 0 12px;font-size:1.6rem", text: c.title }),
@@ -1166,7 +1439,7 @@
       runBtn.disabled = checkBtn.disabled = false; checkBtn.lastChild.textContent = "Vérifier";
       showOutput(r.stdout, r.error && r.stage !== "forbid" ? r.error.type + (r.error.line ? " (ligne " + r.error.line + ")" : "") + " : " + r.error.message : "");
       if (r.ok) return success(r);
-      if (r.stage !== "internal") { S.tries[c.id] = tries() + 1; if (repairing && S.mission) S.mission.tries = (S.mission.tries || 0) + 1; save(); renderHints(); Sfx.play("error"); }
+      if (r.stage !== "internal") { S.tries[c.id] = tries() + 1; if (repairing && S.mission) S.mission.tries = (S.mission.tries || 0) + 1; if (entr && S.entretien) S.entretien.tries = (S.entretien.tries || 0) + 1; save(); renderHints(); Sfx.play("error"); }
       const box = r.error ? errorBox(r.error, r.stage === "forbid" ? "Règle du défi non respectée" : r.stage === "timeout" ? "Temps dépassé" : "Erreur") : null;
       if (r.error) markErr(r.error.line);
       const passed = (r.tests || []).filter((t) => t.ok).length, total = (r.tests || []).length;
@@ -1188,12 +1461,30 @@
     function success(r) {
       const first = !isDone(c.id), lvBefore = level().n;
       if (first) { S.done[c.id] = { at: new Date().toISOString(), tries: tries() + 1 }; bumpDay("a"); save(true); }
+      const livre = first ? finishChantier(c) : null;
+      const entrOk = !!(entr && S.entretien && !S.entretien.done && S.entretien.cid === c.id);
+      if (entrOk) { S.entretien.done = true; save(true); }
       clearErrLine();
       results.replaceChildren(h("div", { class: "verdict ok" },
         h("div", { class: "head", html: I.check + "Tous les tests sont réussis" }),
         h("div", { class: "tests" }, (r.tests || []).map(testRow))));
       const isMission = !!(S.mission && S.mission.cid === c.id && S.mission.started && flameState().rescue);
       const fl = flameOnSuccess(isMission);
+      if (entrOk && !isMission) {
+        renderTop("parcours"); renderHints(); Sfx.play("success"); confetti(1);
+        const ch = chantierActif();
+        modal((close) => [
+          h("div", { class: "eyebrow", text: "Exercice d'entretien réussi" }),
+          h("div", { class: "flame-modal", "data-flame": "lit", "data-tier": fl.after.tier, html: FLAME_SVG }),
+          h("h2", { text: "Flamme gardée : " + fl.after.n + " jour" + (fl.after.n > 1 ? "s" : "") + " d'affilée" }),
+          h("p", { class: "muted", text: ch ? "Ta série est à l'abri pour aujourd'hui. Tu peux maintenant avancer sur « " + ch.c.title + " », sans stress." : "Ta série est à l'abri pour aujourd'hui." }),
+          ch ? h("div", { class: "cd-line", style: "justify-content:center" }, h("span", { html: I.clock }), h("span", { text: "Temps restant :" }), cdEl(ch.ch.end)) : null,
+          h("div", { class: "actions" },
+            h("a", { class: "btn ghost", href: "#accueil", onclick: close, text: "Accueil" }),
+            ch ? h("a", { class: "btn go", href: "#defi-" + ch.c.id, onclick: close, text: "Continuer le projet" }) : null),
+        ]);
+        return;
+      }
       if (isMission) {
         renderTop("parcours"); renderHints(); Sfx.play("unlock"); confetti(2);
         modal((close) => [
@@ -1219,6 +1510,7 @@
         h("div", { class: "big", text: first ? "+" + XPV(c) + " XP" : "Bien joué" }),
         first && window.Vivant ? h("div", { style: "align-self:center" }, Vivant.diffPill(XPV(c))) : null,
         levelUp ? h("div", { class: "pill win", style: "align-self:center", text: "Niveau " + level().n + " · " + level().title }) : null,
+        livre ? h("div", { class: "pill " + (livre.late ? "late" : "win") + " delai-pill", style: "align-self:center", html: I.clock + esc(livre.late ? "Livré avec " + fmtDur(livre.late) + " de retard" : "Livré dans les temps (en " + fmtDur(livre.took) + ")") }) : null,
         h("h2", { text: unlockedSection ? "Section " + nxt.section.n + " débloquée !" : first ? "Défi réussi !" : "Toujours correct !" }),
         fl.relit ? h("div", { class: "flame-line", "data-flame": "lit", "data-tier": fl.after.tier, html: FLAME_SVG + "<span>" + (fl.thawed ? "Flamme dégelée" : "Flamme rallumée") + " : " + fl.after.n + " jour" + (fl.after.n > 1 ? "s" : "") + " d'affilée" + (fl.after.n === 10 ? ", elle devient ardente !" : fl.after.n === 20 ? ", elle se déchaîne !" : "") + "</span>" }) : null,
         h("p", { class: "muted", text: unlockedSection ? "Tu as terminé « " + s.title + " ». Pense à faire le projet dans VS Code" + (P.git === "off" ? "." : " et, si tu veux, à le publier sur GitHub.") : nxt ? "Prochain défi : " + nxt.title : "Tu as terminé tout le parcours. Bravo !" }),
