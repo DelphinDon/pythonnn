@@ -212,11 +212,35 @@
   const isDone = (cid) => !!S.done[cid];
   const sectionDone = (s) => s.challenges.every((c) => isDone(c.id));
   const sectionCount = (s) => s.challenges.filter((c) => isDone(c.id)).length;
-  function sectionUnlocked(s) { const i = SECTIONS.indexOf(s); return i === 0 || sectionDone(SECTIONS[i - 1]); }
-  function challengeUnlocked(c) { return sectionUnlocked(c.section) && (c.ci === 0 || isDone(c.section.challenges[c.ci - 1].id)); }
+/* refonte-deblocage */
+  // Chapitres (phases 1-3) : défis du cours dans l'ordre, puis mini-projets au choix (2 suffisent pour valider).
+  // Grands projets (phase 4) : tous ouverts une fois les chapitres validés, étapes dans l'ordre.
+  // Portfolio (phase 5) : après 3 grands projets terminés.
+  const isMini = (c) => c.type === "mini";
+  const MINIS_REQUIS = 2;
+  function sectionValid(s) {
+    if (s.phase >= 4) return sectionDone(s);
+    const minis = s.challenges.filter(isMini);
+    return s.challenges.every((c) => isMini(c) || isDone(c.id)) && minis.filter((c) => isDone(c.id)).length >= Math.min(MINIS_REQUIS, minis.length);
+  }
+  function sectionUnlocked(s) {
+    const i = SECTIONS.indexOf(s); if (i <= 0) return true;
+    if (s.phase <= 3) return sectionValid(SECTIONS[i - 1]);
+    if (!SECTIONS.filter((x) => x.phase <= 3).every(sectionValid)) return false;
+    return s.phase === 4 || SECTIONS.filter((x) => x.phase === 4 && sectionDone(x)).length >= 3;
+  }
+  function challengeUnlocked(c) {
+    const s = c.section; if (!sectionUnlocked(s)) return false;
+    if (s.phase <= 3) {
+      if (isMini(c)) return s.challenges.every((x) => isMini(x) || isDone(x.id));
+      const avant = s.challenges.slice(0, c.ci).filter((x) => !isMini(x));
+      return !avant.length || isDone(avant[avant.length - 1].id);
+    }
+    return c.ci === 0 || isDone(s.challenges[c.ci - 1].id);
+  }
   const earnedXp = () => ALL.filter((c) => isDone(c.id)).reduce((a, c) => a + XPV(c), 0);
   const xp = () => earnedXp();
-  const nextChallenge = () => ALL.find((c) => !isDone(c.id));
+  const nextChallenge = () => { const s = SECTIONS.find((x) => sectionUnlocked(x) && !sectionValid(x)); return (s && s.challenges.map((c) => BY_ID[c.id]).find((c) => !isDone(c.id) && challengeUnlocked(c))) || ALL.find((c) => !isDone(c.id) && challengeUnlocked(c)) || ALL.find((c) => !isDone(c.id)); };
   function level() {
     const x = xp(); let n = 1; while (n < LV_T.length && x >= LV_T[n]) n++;
     const max = n >= LV_T.length, need = max ? 0 : LV_T[n] - LV_T[n - 1];
@@ -694,12 +718,12 @@
       h("div", { class: "three" },
         aboutStep("1", "Lis le chapitre", "Le livre « Maîtriser Python » explique chaque notion pas à pas. Chaque chapitre correspond à une section du site."),
         aboutStep("2", "Relève les défis", "Écris ton code dans le navigateur. Il est exécuté et vérifié immédiatement, et la section suivante se débloque quand tout fonctionne."),
-        aboutStep("3", "Construis tes projets", "Des mini-projets dans chaque section, puis 8 grands projets professionnels, jusqu'à ton propre portfolio en ligne.")),
+        aboutStep("3", "Construis tes projets", "Des mini-projets dans chaque section, puis 14 grands projets professionnels au choix, jusqu'à ton propre portfolio en ligne.")),
       h("div", { class: "panel book-panel" },
         h("div", { class: "book-cover", "aria-hidden": "true", html: '<span>Maîtriser</span><b>Python</b><i></i>' }),
         h("div", { class: "book-info" },
           h("h2", { text: "Le livre est gratuit" }),
-          h("p", { class: "muted", text: "Télécharge-le et garde-le à côté de toi : 15 chapitres, des centaines d'exemples et 8 grands projets, dans le même ordre que le parcours." }),
+          h("p", { class: "muted", text: "Télécharge-le et garde-le à côté de toi : 15 chapitres, des centaines d'exemples et les grands projets, dans le même ordre que le parcours." }),
           h("div", { class: "row" }, h("a", { class: "btn go", href: LIVRE_PDF, download: "Maitriser-Python.pdf", target: "_blank", rel: "noopener", html: I.book + "Télécharger le livre (PDF)" })))),
       h("div", { class: "panel" }, h("h2", { text: "Questions fréquentes" }),
         h("div", { class: "faq" }, faq.map(([q, r]) => h("details", null, h("summary", { text: q }), h("p", { class: "muted", text: r }))))),
@@ -1157,18 +1181,18 @@
   function viewPath() {
     const v = h("section", { class: "view" },
       h("div", null, h("div", { class: "eyebrow", text: NB_SECTIONS + " sections · " + ALL.length + " défis · un chapitre du livre par section" }), h("h1", { style: "margin-top:6px", text: "Ton parcours" }),
-        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "Chaque section se débloque quand tous les défis de la précédente sont réussis. Écris ton code, lance la vérification, et avance." })));
+        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "Dans chaque chapitre, réussis les défis du cours puis au moins 2 mini-projets au choix pour ouvrir le suivant. Ensuite, les grands projets sont tous ouverts : choisis ceux qui te parlent. Le portfolio s'ouvre après 3 grands projets." })));
     for (const p of PHASES) {
       const secs = SECTIONS.filter((s) => s.phase === p.id);
       const cs = secs.flatMap((s) => s.challenges), d = cs.filter((c) => isDone(c.id)).length;
       const path = h("div", { class: "path" });
       for (const s of secs) {
-        const st = sectionDone(s) ? "done" : sectionUnlocked(s) ? "available" : "locked";
+        const st = (sectionDone(s) || (s.phase <= 3 && sectionValid(s))) ? "done" : sectionUnlocked(s) ? "available" : "locked";
         const cnt = sectionCount(s), tot = s.challenges.length;
         const ring = st === "available" && cnt > 0 ? ringSvg(cnt / tot) : "";
         const a = h("a", { class: "node " + st, href: st === "locked" ? "#parcours" : "#section-" + s.id, "aria-label": "Section " + s.n + " : " + s.title + (st === "locked" ? " (verrouillée)" : "") },
           h("span", { class: "disc", html: (st === "locked" ? I.lock : st === "done" ? I.check : String(s.n)) + ring }),
-          h("span", { class: "label" }, h("b", { text: s.n + ". " + s.title }), h("span", { class: "book-tag", text: bookLabel(s) }), h("span", { text: st === "locked" ? "Termine la section " + (s.n - 1) + " pour débloquer" : cnt + " / " + tot + " défis" })));
+          h("span", { class: "label" }, h("b", { text: s.n + ". " + s.title }), h("span", { class: "book-tag", text: bookLabel(s) }), h("span", { text: st === "locked" ? (s.phase === 4 ? "Valide les 15 chapitres pour débloquer" : s.phase === 5 ? "Termine 3 grands projets pour débloquer" : "Valide la section " + (s.n - 1) + " pour débloquer") : cnt + " / " + tot + " défis" })));
         if (justUnlocked === s.id && st !== "locked") { a.classList.add("unlocking"); justUnlocked = null; }
         if (st === "locked") a.addEventListener("click", (e) => { e.preventDefault(); toast("Section verrouillée : réussis d'abord tous les défis de la section " + (s.n - 1) + "."); });
         path.append(a);
@@ -1191,7 +1215,7 @@
     const v = h("section", { class: "view" });
     v.append(h("nav", { class: "crumbs" }, h("a", { href: "#parcours", text: "Parcours" }), "›", h("span", { text: "Phase " + phase.id + " · " + phase.name })));
     v.append(h("div", { class: "sec-head" },
-      h("div", { style: "flex:1;min-width:240px" }, h("div", { class: "row", style: "gap:8px" }, h("span", { class: "eyebrow", text: "Section " + s.n }), h("a", { class: "book-chip", href: LIVRE_PDF, target: "_blank", rel: "noopener", title: "Ouvrir le livre (PDF)", html: I.book + esc(bookLabel(s)) }), window.Podcast ? Podcast.chip(s.n) : null), h("h1", { style: "margin-top:4px", text: s.title }), h("p", { class: "muted", style: "margin-top:6px", text: s.goal })),
+      h("div", { style: "flex:1;min-width:240px" }, h("div", { class: "row", style: "gap:8px" }, h("span", { class: "eyebrow", text: "Section " + s.n }), h("a", { class: "book-chip", href: LIVRE_PDF, target: "_blank", rel: "noopener", title: "Ouvrir le livre (PDF)", html: I.book + esc(bookLabel(s)) }), window.Podcast && (s.n <= 22 || s.id === "s23") ? Podcast.chip(s.id === "s23" ? 23 : s.n) : null), h("h1", { style: "margin-top:4px", text: s.title }), h("p", { class: "muted", style: "margin-top:6px", text: s.goal })),
       h("div", null, h("div", { class: "muted", style: "font-size:0.8667rem;margin-bottom:6px", text: cnt + " / " + tot + " défis réussis" }), h("div", { class: "bar" }, h("i", { style: "width:" + (cnt / tot * 100) + "%" })))));
 
     const lesson = h("div", { class: "panel lesson" },
@@ -1206,11 +1230,11 @@
         h("span", { class: "st", html: st === "done" ? I.check : st === "locked" ? I.lock : I.play }),
         h("span", { class: "t" }, h("b", { text: c.title }), h("span", { class: "pills" }, h("span", { class: "pill " + c.type, text: TYPE_LABEL[c.type] }), DIFF(c), delaiChip(c))),
         h("span", { class: "xp", text: "+" + XPV(c) + " XP" }));
-      if (st === "locked") a.addEventListener("click", (e) => { e.preventDefault(); toast("Réussis d'abord le défi précédent."); });
+      if (st === "locked") a.addEventListener("click", (e) => { e.preventDefault(); toast(s.phase <= 3 && c.type === "mini" ? "Les mini-projets s'ouvrent quand tous les défis du cours sont réussis." : "Réussis d'abord le défi précédent."); });
       return a;
     }));
 
-    v.append(h("div", { class: "two" }, lesson, h("div", { style: "display:flex;flex-direction:column;gap:12px" }, h("h2", { text: "Défis à réussir" }), list)));
+    v.append(h("div", { class: "two" }, lesson, h("div", { style: "display:flex;flex-direction:column;gap:12px" }, h("h2", { text: "Défis à réussir" }), s.phase <= 3 && s.challenges.some(isMini) ? h("p", { class: "muted", style: "margin:0;font-size:0.8667rem", text: "Mini-projets au choix : réussis-en au moins " + Math.min(MINIS_REQUIS, s.challenges.filter(isMini).length) + " pour ouvrir la section suivante. Les autres restent disponibles quand tu veux." }) : null, list)));
 
     const chk = (key, label) => h("li", null, h("label", null,
       h("input", { type: "checkbox", id: "vs-" + s.id + key, checked: !!S.vs[s.id + key], onchange: (e) => { if (e.target.checked) { S.vs[s.id + key] = true; bumpDay("a"); } else delete S.vs[s.id + key]; save(); renderTop("parcours"); } }),
@@ -1499,8 +1523,9 @@
         return;
       }
       renderTop("parcours"); renderHints();
-      const idx = ALL.indexOf(c), nxt = ALL[idx + 1];
-      const unlockedSection = nxt && nxt.section !== s && first;
+      const wasValid = (() => { const t = S.done[c.id]; delete S.done[c.id]; const r = sectionValid(s); S.done[c.id] = t; return r; })();
+      const nxt = nextChallenge() && !isDone(nextChallenge().id) ? nextChallenge() : null;
+      const unlockedSection = first && !wasValid && sectionValid(s) && nxt && nxt.section !== s;
       if (unlockedSection) justUnlocked = nxt.section.id;
       const levelUp = first && level().n > lvBefore;
       Sfx.play(unlockedSection ? "unlock" : levelUp ? "level" : "success");
@@ -1513,7 +1538,7 @@
         livre ? h("div", { class: "pill " + (livre.late ? "late" : "win") + " delai-pill", style: "align-self:center", html: I.clock + esc(livre.late ? "Livré avec " + fmtDur(livre.late) + " de retard" : "Livré dans les temps (en " + fmtDur(livre.took) + ")") }) : null,
         h("h2", { text: unlockedSection ? "Section " + nxt.section.n + " débloquée !" : first ? "Défi réussi !" : "Toujours correct !" }),
         fl.relit ? h("div", { class: "flame-line", "data-flame": "lit", "data-tier": fl.after.tier, html: FLAME_SVG + "<span>" + (fl.thawed ? "Flamme dégelée" : "Flamme rallumée") + " : " + fl.after.n + " jour" + (fl.after.n > 1 ? "s" : "") + " d'affilée" + (fl.after.n === 10 ? ", elle devient ardente !" : fl.after.n === 20 ? ", elle se déchaîne !" : "") + "</span>" }) : null,
-        h("p", { class: "muted", text: unlockedSection ? "Tu as terminé « " + s.title + " ». Pense à faire le projet dans VS Code" + (P.git === "off" ? "." : " et, si tu veux, à le publier sur GitHub.") : nxt ? "Prochain défi : " + nxt.title : "Tu as terminé tout le parcours. Bravo !" }),
+        h("p", { class: "muted", text: unlockedSection ? "Tu as validé « " + s.title + " ». Pense à faire le projet dans VS Code" + (P.git === "off" ? "." : " et, si tu veux, à le publier sur GitHub.") : nxt ? "Prochain défi : " + nxt.title : "Tu as terminé tout le parcours. Bravo !" }),
         h("div", { class: "actions" },
           h("button", { class: "btn ghost", type: "button", text: "Rester ici", onclick: close }),
           nxt ? h("a", { class: "btn go", href: unlockedSection ? "#section-" + nxt.section.id : "#defi-" + nxt.id, onclick: close, text: unlockedSection ? "Voir la section " + nxt.section.n : "Défi suivant" }) : h("a", { class: "btn go", href: "#accueil", onclick: close, text: "Tableau de bord" })),
@@ -1890,7 +1915,7 @@
       return [
         h("div", { class: "eyebrow", text: "Bienvenue sur Pythonnn" }),
         h("h2", { text: "Apprends Python en écrivant du vrai code" }),
-        h("p", { class: "muted", text: "23 sections, des premières lignes de code aux projets professionnels, avec un livre gratuit. Chaque défi est vérifié automatiquement : la suite se débloque quand ton code fonctionne." }),
+        h("p", { class: "muted", text: SECTIONS.length + " sections, des premières lignes de code aux projets professionnels, avec un livre gratuit. Chaque défi est vérifié automatiquement : la suite se débloque quand ton code fonctionne." }),
         inp,
         h("div", { class: "actions" }, h("a", { class: "btn ghost", href: "#apropos", onclick: () => close(), text: "Comment ça marche ?" }), h("button", { class: "btn go", type: "button", text: "C'est parti", onclick: go })),
       ];
@@ -1903,6 +1928,7 @@
     setS(n) { S = Object.assign(EMPTY(), n); save(true, true); },
     setP(n) { P = Object.assign({}, PDEF, n); try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} applyPrefs(); },
     save, route, renderTop, bumpDay, h, $, esc, md, highlight, toast, modal, confetti, Sfx, I, ALL, BY_ID, SECTIONS, isDone, todayKey,
+    sectionUnlocked, sectionValid, challengeUnlocked,
     setCleanup(f) { cleanup = f; },
     level, xp, flameState, dayDone, runEnding, LEVEL_TITLES, LV_T, // badges
     atelierSub: { journal: viewJournal, git: viewGit },

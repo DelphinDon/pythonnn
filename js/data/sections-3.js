@@ -33,28 +33,9 @@ def analyser_ligne(ligne):
   /* ============================== SECTION 16 · Projet 1 : GitPulse */
   {
     id: "s16", phase: 4, label: "Section 16", book: "Projet 1",
-    title: "Projet 1 : GitPulse, le pouls de vos dépôts Git (gitpulse)",
+    title: "Projet 1 : Analyse d'activité de dépôts Git",
     goal: "Créer un outil en ligne de commande qui analyse l'historique d'un dépôt Git, l'empaqueter proprement et le publier sur PyPI.",
-    lesson: {
-      points: [
-        "**L'idée** : `gitpulse .` lit l'historique du dépôt courant et affiche qui contribue, quels jours, avec quelles séries, et quels types de commits. Un outil qu'on utilise vraiment, sur ses propres projets.",
-        "**Lire Git depuis Python** : `subprocess.run([\"git\", \"log\", \"--pretty=format:%h|%an|%ad|%s\", \"--date=short\"], capture_output=True, text=True, check=True)`. Une ligne par commit, des champs séparés par `|`.",
-        "**Séparer la logique de l'entrée-sortie** : `journal.py` transforme du texte en données, `stats.py` calcule, `cli.py` gère les arguments et l'affichage. La logique se teste sans Git ni terminal.",
-        "**argparse** : un argument positionnel (`depot`), des options (`--auteur`, `--depuis`, `--top`, `--format texte|json`), un `type=` pour convertir et valider, `choices=` pour limiter.",
-        "**Les commits conventionnels** : `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, éventuellement avec une portée `feat(cli):`. GitPulse les compte pour montrer la santé d'un projet.",
-        "**Publier sur PyPI** : un `pyproject.toml` (nom, version, dépendances, `[project.scripts] gitpulse = \"gitpulse.cli:main\"`), `python -m build`, puis `twine upload` (d'abord sur TestPyPI). N'importe qui peut ensuite faire `pip install gitpulse-votrenom`.",
-      ],
-      example: R`import subprocess
-
-sortie = subprocess.run(
-    ["git", "log", "--pretty=format:%h|%an|%ad|%s", "--date=short"],
-    capture_output=True, text=True, check=True,
-).stdout
-
-for ligne in sortie.splitlines()[:3]:
-    hash_court, auteur, jour, message = ligne.split("|", 3)
-    print(jour, auteur, "→", message)`,
-    },
+    lesson: {"points":["**Mise en situation** : Une équipe de cinq développeurs travaille sur une application depuis un an. Le chef de projet doit préparer un bilan : qui contribue, à quel rythme, quels jours, et si les messages de commit respectent les règles de l'équipe. Il fait défiler l'historique Git à la main pendant des heures et oublie la moitié des chiffres. Ton outil en ligne de commande, `gitpulse`, lit l'historique d'un dépôt et produit ce bilan en une seconde. Tu le publieras ensuite sur PyPI pour que n'importe qui puisse l'installer.","**Les mots à connaître** : **Historique Git** : la liste de tous les commits d'un projet, avec leur auteur, leur date et leur message. · **Commit conventionnel** : un message qui commence par son type : `feat:` (nouveauté), `fix:` (correction), `docs:`… · **Outil en ligne de commande** : un programme lancé depuis le terminal avec des options, comme `gitpulse . --top 5`. · **PyPI** : le catalogue officiel des bibliothèques Python, d'où vient `pip install`.","**L'idée** : `gitpulse .` lit l'historique du dépôt courant et affiche qui contribue, quels jours, avec quelles séries, et quels types de commits. Un outil qu'on utilise vraiment, sur ses propres projets.","**Lire Git depuis Python** : `subprocess.run([\"git\", \"log\", \"--pretty=format:%h|%an|%ad|%s\", \"--date=short\"], capture_output=True, text=True, check=True)`. Une ligne par commit, des champs séparés par `|`.","**Séparer la logique de l'entrée-sortie** : `journal.py` transforme du texte en données, `stats.py` calcule, `cli.py` gère les arguments et l'affichage. La logique se teste sans Git ni terminal.","**argparse** : un argument positionnel (`depot`), des options (`--auteur`, `--depuis`, `--top`, `--format texte|json`), un `type=` pour convertir et valider, `choices=` pour limiter.","**Les commits conventionnels** : `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, éventuellement avec une portée `feat(cli):`. GitPulse les compte pour montrer la santé d'un projet.","**Publier sur PyPI** : un `pyproject.toml` (nom, version, dépendances, `[project.scripts] gitpulse = \"gitpulse.cli:main\"`), `python -m build`, puis `twine upload` (d'abord sur TestPyPI). N'importe qui peut ensuite faire `pip install gitpulse-votrenom`."],"example":"import subprocess\n\nsortie = subprocess.run(\n    [\"git\", \"log\", \"--pretty=format:%h|%an|%ad|%s\", \"--date=short\"],\n    capture_output=True, text=True, check=True,\n).stdout\n\nfor ligne in sortie.splitlines()[:3]:\n    hash_court, auteur, jour, message = ligne.split(\"|\", 3)\n    print(jour, auteur, \"→\", message)"},
     vscode: {
       todo: "Crée le dépôt gitpulse avec la structure src/gitpulse/ (journal.py, stats.py, cli.py, __main__.py), tests/ et pyproject.toml. Code et vérifie ici chaque brique, puis branche-les sur la vraie commande git log. Lance gitpulse sur tes propres dépôts, puis publie sur TestPyPI et enfin sur PyPI.",
       git: "git switch -c stats-auteurs\ngit add src tests pyproject.toml\ngit commit -m \"feat: statistiques par auteur et par jour\"\ngit push -u origin stats-auteurs\n# pull request, merge, puis : git tag v0.1.0 && git push --tags",
@@ -62,7 +43,7 @@ for ligne in sortie.splitlines()[:3]:
     challenges: [
       {
         id: "s16-c1", type: "exercice", title: "Projet 1 · Lire une ligne du journal Git",
-        prompt: "Chaque ligne de `git log --pretty=format:\"%h|%an|%ad|%s\" --date=short` ressemble à :\n`a1b2c3d|Awa|2026-11-23|feat: ajoute la commande stats`\nÉcris `analyser_ligne(ligne)` qui renvoie `{\"hash\", \"auteur\", \"date\", \"message\"}`, où `date` est un objet `datetime.date`. Le message peut lui-même contenir des `|` : coupe au plus 3 fois. Si la ligne n'a pas 4 champs ou si la date est invalide, lève `ValueError(\"Ligne invalide : …\")`.\nÉcris aussi `analyser_journal(texte)` qui renvoie la liste des commits et **ignore les lignes vides**.",
+        prompt: "**Mise en situation**\nUne équipe de cinq développeurs travaille sur une application depuis un an. Le chef de projet doit préparer un bilan : qui contribue, à quel rythme, quels jours, et si les messages de commit respectent les règles de l'équipe. Il fait défiler l'historique Git à la main pendant des heures et oublie la moitié des chiffres. Ton outil en ligne de commande, `gitpulse`, lit l'historique d'un dépôt et produit ce bilan en une seconde. Tu le publieras ensuite sur PyPI pour que n'importe qui puisse l'installer.\n\n**Les mots à connaître**\n- **Historique Git** : la liste de tous les commits d'un projet, avec leur auteur, leur date et leur message.\n- **Commit conventionnel** : un message qui commence par son type : `feat:` (nouveauté), `fix:` (correction), `docs:`…\n- **Outil en ligne de commande** : un programme lancé depuis le terminal avec des options, comme `gitpulse . --top 5`.\n- **PyPI** : le catalogue officiel des bibliothèques Python, d'où vient `pip install`.\n\n**Ce que ton programme doit faire**\nChaque ligne de `git log --pretty=format:\"%h|%an|%ad|%s\" --date=short` ressemble à :\n`a1b2c3d|Awa|2026-11-23|feat: ajoute la commande stats`\nÉcris `analyser_ligne(ligne)` qui renvoie `{\"hash\", \"auteur\", \"date\", \"message\"}`, où `date` est un objet `datetime.date`. Le message peut lui-même contenir des `|` : coupe au plus 3 fois. Si la ligne n'a pas 4 champs ou si la date est invalide, lève `ValueError(\"Ligne invalide : …\")`.\nÉcris aussi `analyser_journal(texte)` qui renvoie la liste des commits et **ignore les lignes vides**.",
         starter: R`from datetime import date
 
 
@@ -266,26 +247,9 @@ def histogramme(compteur, largeur=20):
   /* ============================== SECTION 17 · Projet 2 : Observatoire */
   {
     id: "s17", phase: 4, label: "Section 17", book: "Projet 2",
-    title: "Projet 2 : l'Observatoire, du journalisme de données (observatoire-donnees)",
+    title: "Projet 2 : Observatoire de données publiques",
     goal: "Partir d'un vrai jeu de données ouvertes, le nettoyer, en tirer des chiffres solides et les raconter comme un journaliste de données.",
-    lesson: {
-      points: [
-        "**Les données ouvertes** : data.gouv.fr, l'INSEE ou Eurostat publient des milliers de fichiers CSV gratuits (population, emploi, qualité de l'air…). On en choisit un qui pose une vraie question.",
-        "**Le nettoyage d'abord** : les fichiers français utilisent la virgule décimale, des espaces (parfois insécables) entre les milliers et des valeurs manquantes (`n.d.`, `-`, vide). 80 % du travail est là.",
-        "**Les statistiques de base** : moyenne, **médiane** (robuste aux valeurs extrêmes), **écart-type** (la dispersion), **corrélation** de Pearson (entre -1 et 1). Une corrélation n'est pas une causalité.",
-        "**Raconter** : comparer des évolutions en pourcentage plutôt que des valeurs brutes, classer, repérer les valeurs aberrantes, puis écrire des titres justes, ni alarmistes ni trompeurs.",
-        "**Les outils** : `csv` et `statistics` de la bibliothèque standard suffisent pour commencer ; pandas et matplotlib (ou plotly) pour aller plus loin, dans un notebook Jupyter puis un rapport HTML.",
-        "**La rigueur** : citer la source et la date du jeu de données, documenter chaque choix de nettoyage dans le README, et rendre l'analyse reproductible avec un seul script.",
-      ],
-      example: R`import csv
-import statistics
-
-with open("population.csv", encoding="utf-8") as f:
-    lignes = list(csv.DictReader(f, delimiter=";"))
-
-valeurs = [float(l["population"].replace(" ", "").replace(",", ".")) for l in lignes]
-print("Médiane :", statistics.median(valeurs))`,
-    },
+    lesson: {"points":["**Mise en situation** : Une rédaction locale veut publier des articles chiffrés sur l'emploi, le logement ou la santé dans sa région. L'État publie gratuitement ces données ouvertes, mais les journalistes ne savent pas les traiter : ils recopient des chiffres au hasard, confondent moyenne et médiane, et écrivent des titres exagérés qui leur valent des corrections publiques. Ton programme nettoie un vrai jeu de données, calcule des statistiques solides et propose des titres justes. C'est le métier de journaliste de données.","**Les mots à connaître** : **Données ouvertes (open data)** : des données publiques que tout le monde peut télécharger et réutiliser, par exemple sur data.gouv.fr. · **Médiane** : la valeur du milieu quand on range les valeurs : moins sensible que la moyenne aux valeurs extrêmes. · **Écart-type** : une mesure de la dispersion des valeurs autour de la moyenne. · **Corrélation** : une mesure entre -1 et 1 de la façon dont deux grandeurs varient ensemble. Elle ne prouve pas une cause.","**Les données ouvertes** : data.gouv.fr, l'INSEE ou Eurostat publient des milliers de fichiers CSV gratuits (population, emploi, qualité de l'air…). On en choisit un qui pose une vraie question.","**Le nettoyage d'abord** : les fichiers français utilisent la virgule décimale, des espaces (parfois insécables) entre les milliers et des valeurs manquantes (`n.d.`, `-`, vide). 80 % du travail est là.","**Les statistiques de base** : moyenne, **médiane** (robuste aux valeurs extrêmes), **écart-type** (la dispersion), **corrélation** de Pearson (entre -1 et 1). Une corrélation n'est pas une causalité.","**Raconter** : comparer des évolutions en pourcentage plutôt que des valeurs brutes, classer, repérer les valeurs aberrantes, puis écrire des titres justes, ni alarmistes ni trompeurs.","**Les outils** : `csv` et `statistics` de la bibliothèque standard suffisent pour commencer ; pandas et matplotlib (ou plotly) pour aller plus loin, dans un notebook Jupyter puis un rapport HTML.","**La rigueur** : citer la source et la date du jeu de données, documenter chaque choix de nettoyage dans le README, et rendre l'analyse reproductible avec un seul script."],"example":"import csv\nimport statistics\n\nwith open(\"population.csv\", encoding=\"utf-8\") as f:\n    lignes = list(csv.DictReader(f, delimiter=\";\"))\n\nvaleurs = [float(l[\"population\"].replace(\" \", \"\").replace(\",\", \".\")) for l in lignes]\nprint(\"Médiane :\", statistics.median(valeurs))"},
     vscode: {
       todo: "Crée le dépôt observatoire-donnees. Choisis un jeu de données sur data.gouv.fr, place-le dans donnees/ avec sa source dans le README, puis écris nettoyage.py, statistiques.py et recit.py. Vérifie ici chaque fonction, puis produis un rapport (notebook ou page HTML) avec au moins trois graphiques et trois titres.",
       git: "git switch -c nettoyage\ngit add donnees observatoire tests README.md\ngit commit -m \"Nettoyage des nombres français et statistiques\"\ngit push -u origin nettoyage",
@@ -293,7 +257,7 @@ print("Médiane :", statistics.median(valeurs))`,
     challenges: [
       {
         id: "s17-c1", type: "exercice", title: "Projet 2 · Lire les nombres à la française",
-        prompt: "Écris `nombre_fr(texte)` qui convertit un nombre écrit à la française en `float` :\n- `\"1 234,5\"` → `1234.5` (les espaces séparent les milliers, y compris les espaces insécables `\\u00a0` et `\\u202f`) ;\n- `\"12,3 %\"` → `12.3` (le symbole `%` est ignoré) ;\n- `\"-0,75\"` → `-0.75` ;\n- les valeurs manquantes `\"\"`, `\"n.d.\"`, `\"nd\"`, `\"-\"` et `\"NA\"` (avec ou sans espaces autour, sans tenir compte de la casse) → `None`.\nUn texte qui n'est pas un nombre lève `ValueError`.",
+        prompt: "**Mise en situation**\nUne rédaction locale veut publier des articles chiffrés sur l'emploi, le logement ou la santé dans sa région. L'État publie gratuitement ces données ouvertes, mais les journalistes ne savent pas les traiter : ils recopient des chiffres au hasard, confondent moyenne et médiane, et écrivent des titres exagérés qui leur valent des corrections publiques. Ton programme nettoie un vrai jeu de données, calcule des statistiques solides et propose des titres justes. C'est le métier de journaliste de données.\n\n**Les mots à connaître**\n- **Données ouvertes (open data)** : des données publiques que tout le monde peut télécharger et réutiliser, par exemple sur data.gouv.fr.\n- **Médiane** : la valeur du milieu quand on range les valeurs : moins sensible que la moyenne aux valeurs extrêmes.\n- **Écart-type** : une mesure de la dispersion des valeurs autour de la moyenne.\n- **Corrélation** : une mesure entre -1 et 1 de la façon dont deux grandeurs varient ensemble. Elle ne prouve pas une cause.\n\n**Ce que ton programme doit faire**\nÉcris `nombre_fr(texte)` qui convertit un nombre écrit à la française en `float` :\n- `\"1 234,5\"` → `1234.5` (les espaces séparent les milliers, y compris les espaces insécables `\\u00a0` et `\\u202f`) ;\n- `\"12,3 %\"` → `12.3` (le symbole `%` est ignoré) ;\n- `\"-0,75\"` → `-0.75` ;\n- les valeurs manquantes `\"\"`, `\"n.d.\"`, `\"nd\"`, `\"-\"` et `\"NA\"` (avec ou sans espaces autour, sans tenir compte de la casse) → `None`.\nUn texte qui n'est pas un nombre lève `ValueError`.",
         starter: R`MANQUANTES = {"", "n.d.", "nd", "-", "na"}
 
 
@@ -450,33 +414,9 @@ def valeurs_aberrantes(valeurs, seuil=2):
   /* ============================== SECTION 18 · Projet 3 : Neon Escape */
   {
     id: "s18", phase: 4, label: "Section 18", book: "Projet 3",
-    title: "Projet 3 : Neon Escape, un jeu Pygame avec IA (neon-escape)",
+    title: "Projet 3 : Jeu d'arcade avec intelligence artificielle",
     goal: "Créer un jeu d'évasion au style néon : un labyrinthe généré à chaque partie et des drones qui vous traquent grâce à l'algorithme A*.",
-    lesson: {
-      points: [
-        "**Le concept** : le joueur doit atteindre la sortie d'un labyrinthe différent à chaque partie, en ramassant des cristaux, pendant que des drones calculent le plus court chemin vers lui.",
-        "**La boucle de jeu Pygame** : lire les événements, mettre à jour l'état, dessiner, puis `horloge.tick(60)`. On installe `pygame-ce`, la version communautaire maintenue.",
-        "**La grille** : le labyrinthe est une liste de chaînes (`\"#\"` mur, `\".\"` libre). Une case est un tuple `(ligne, colonne)`. Toute la logique se teste sans fenêtre.",
-        "**Générer un labyrinthe** : le *backtracking* récursif creuse des couloirs depuis une case en choisissant des voisins au hasard. Avec `random.Random(graine)`, la même graine redonne le même niveau.",
-        "**L'algorithme A étoile** (A*) : comme le parcours en largeur, mais on explore d'abord les cases qui minimisent `coût parcouru + estimation` (distance de Manhattan). On utilise une file de priorité `heapq`.",
-        "**Le style néon** : fond très sombre, couleurs saturées, un halo dessiné avec des cercles semi-transparents, et des sons courts. Le jeu se package ensuite avec PyInstaller ou se publie dans le navigateur avec pygbag.",
-      ],
-      example: R`import pygame
-
-pygame.init()
-ecran = pygame.display.set_mode((640, 480))
-horloge = pygame.time.Clock()
-en_cours = True
-while en_cours:
-    for evenement in pygame.event.get():
-        if evenement.type == pygame.QUIT:
-            en_cours = False
-    ecran.fill((8, 6, 20))
-    pygame.draw.circle(ecran, (0, 255, 200), (320, 240), 12)
-    pygame.display.flip()
-    horloge.tick(60)
-pygame.quit()`,
-    },
+    lesson: {"points":["**Mise en situation** : Un studio indépendant veut un prototype de jeu d'évasion pour un concours de jeux vidéo : un labyrinthe différent à chaque partie et des drones ennemis qui traquent le joueur de façon intelligente. Le premier prototype utilisait des labyrinthes dessinés à la main, vite connus par cœur, et des ennemis qui se bloquaient contre les murs : les testeurs s'ennuyaient en deux minutes. Ton jeu Pygame génère ses labyrinthes et donne à ses ennemis un vrai algorithme de recherche de chemin.","**Les mots à connaître** : **Pygame** : une bibliothèque Python pour créer des jeux 2D : fenêtre, images, sons, clavier. · **Boucle de jeu** : le cœur d'un jeu : lire les touches, mettre à jour le monde, dessiner, environ 60 fois par seconde. · **Algorithme A*** : l'algorithme qui trouve le plus court chemin en explorant d'abord les cases les plus prometteuses. Il est utilisé dans les jeux et le GPS. · **Génération procédurale** : créer du contenu (ici un labyrinthe) par un algorithme plutôt qu'à la main.","**Le concept** : le joueur doit atteindre la sortie d'un labyrinthe différent à chaque partie, en ramassant des cristaux, pendant que des drones calculent le plus court chemin vers lui.","**La boucle de jeu Pygame** : lire les événements, mettre à jour l'état, dessiner, puis `horloge.tick(60)`. On installe `pygame-ce`, la version communautaire maintenue.","**La grille** : le labyrinthe est une liste de chaînes (`\"#\"` mur, `\".\"` libre). Une case est un tuple `(ligne, colonne)`. Toute la logique se teste sans fenêtre.","**Générer un labyrinthe** : le *backtracking* récursif creuse des couloirs depuis une case en choisissant des voisins au hasard. Avec `random.Random(graine)`, la même graine redonne le même niveau.","**L'algorithme A étoile** (A*) : comme le parcours en largeur, mais on explore d'abord les cases qui minimisent `coût parcouru + estimation` (distance de Manhattan). On utilise une file de priorité `heapq`.","**Le style néon** : fond très sombre, couleurs saturées, un halo dessiné avec des cercles semi-transparents, et des sons courts. Le jeu se package ensuite avec PyInstaller ou se publie dans le navigateur avec pygbag."],"example":"import pygame\n\npygame.init()\necran = pygame.display.set_mode((640, 480))\nhorloge = pygame.time.Clock()\nen_cours = True\nwhile en_cours:\n    for evenement in pygame.event.get():\n        if evenement.type == pygame.QUIT:\n            en_cours = False\n    ecran.fill((8, 6, 20))\n    pygame.draw.circle(ecran, (0, 255, 200), (320, 240), 12)\n    pygame.display.flip()\n    horloge.tick(60)\npygame.quit()"},
     vscode: {
       todo: "Crée le dépôt neon-escape (pip install pygame-ce pytest). Mets la logique dans neon_escape/grille.py, labyrinthe.py et ia.py, testée ici, puis le rendu dans jeu.py. Ajoute les cristaux, un écran de fin et le meilleur score, enregistre une courte vidéo de gameplay pour le README.",
       git: "git switch -c ia-drones\ngit add neon_escape tests assets\ngit commit -m \"A* : les drones poursuivent le joueur\"\ngit push -u origin ia-drones",
@@ -484,7 +424,7 @@ pygame.quit()`,
     challenges: [
       {
         id: "s18-c1", type: "exercice", title: "Projet 3 · La grille et ses voisins",
-        prompt: "La grille est une liste de chaînes : `\"#\"` est un mur, tout autre caractère est praticable. Une case est un tuple `(ligne, colonne)`.\n- `est_libre(grille, case)` : `True` si la case est dans la grille **et** n'est pas un mur ;\n- `voisins(grille, case)` : les cases libres voisines, dans l'ordre **haut, bas, gauche, droite** ;\n- `distance_manhattan(a, b)` : `|l1 - l2| + |c1 - c2|`.",
+        prompt: "**Mise en situation**\nUn studio indépendant veut un prototype de jeu d'évasion pour un concours de jeux vidéo : un labyrinthe différent à chaque partie et des drones ennemis qui traquent le joueur de façon intelligente. Le premier prototype utilisait des labyrinthes dessinés à la main, vite connus par cœur, et des ennemis qui se bloquaient contre les murs : les testeurs s'ennuyaient en deux minutes. Ton jeu Pygame génère ses labyrinthes et donne à ses ennemis un vrai algorithme de recherche de chemin.\n\n**Les mots à connaître**\n- **Pygame** : une bibliothèque Python pour créer des jeux 2D : fenêtre, images, sons, clavier.\n- **Boucle de jeu** : le cœur d'un jeu : lire les touches, mettre à jour le monde, dessiner, environ 60 fois par seconde.\n- **Algorithme A*** : l'algorithme qui trouve le plus court chemin en explorant d'abord les cases les plus prometteuses. Il est utilisé dans les jeux et le GPS.\n- **Génération procédurale** : créer du contenu (ici un labyrinthe) par un algorithme plutôt qu'à la main.\n\n**Ce que ton programme doit faire**\nLa grille est une liste de chaînes : `\"#\"` est un mur, tout autre caractère est praticable. Une case est un tuple `(ligne, colonne)`.\n- `est_libre(grille, case)` : `True` si la case est dans la grille **et** n'est pas un mur ;\n- `voisins(grille, case)` : les cases libres voisines, dans l'ordre **haut, bas, gauche, droite** ;\n- `distance_manhattan(a, b)` : `|l1 - l2| + |c1 - c2|`.",
         starter: R`def est_libre(grille, case):
     ...
 
@@ -796,33 +736,9 @@ def score(temps_secondes, cristaux):
   /* ============================== SECTION 19 · Projet 4 : PyBot */
   {
     id: "s19", phase: 4, label: "Section 19", book: "Projet 4",
-    title: "Projet 4 : PyBot, un bot Discord d'entraide (pybot-discord)",
+    title: "Projet 4 : Bot Discord d'entraide",
     goal: "Programmer un bot Discord utile à une communauté d'apprenants : commandes, aide automatique, quiz Python, points et classement.",
-    lesson: {
-      points: [
-        "**Le principe** : le bot est un programme connecté en permanence à Discord. Il reçoit des **événements** (un message, un nouveau membre) et y répond. On utilise la bibliothèque `discord.py`.",
-        "**La programmation asynchrone** : `async def` et `await` permettent au bot d'attendre le réseau sans se bloquer, et de gérer des centaines de messages à la fois.",
-        "**Le jeton** du bot est un secret : il se met dans un fichier `.env` (lu avec `python-dotenv`), jamais dans le code ni sur GitHub. On active seulement les *intents* nécessaires.",
-        "**Une architecture propre** : la logique (analyse des commandes, classement, quiz, anti-spam) est en Python pur et testée ; le fichier `bot.py` ne fait que brancher cette logique sur Discord.",
-        "**Les décorateurs au service de l'API** : `@bot.commande(\"quiz\", aide=\"…\")` enregistre une fonction et sa description ; la commande `!aide` se construit toute seule.",
-        "**Héberger le bot** : sur un petit serveur ou un service qui fait tourner un processus 24 h/24 (Railway, fly.io, un Raspberry Pi), avec les journaux (`logging`) pour comprendre les erreurs.",
-      ],
-      example: R`import os
-import discord
-
-intents = discord.Intents.default()
-intents.message_content = True
-client = discord.Client(intents=intents)
-
-@client.event
-async def on_message(message):
-    if message.author.bot:
-        return
-    if message.content == "!ping":
-        await message.channel.send("pong 🏓")
-
-client.run(os.environ["DISCORD_TOKEN"])`,
-    },
+    lesson: {"points":["**Mise en situation** : Un serveur Discord d'entraide en programmation compte 2 000 membres. Les modérateurs bénévoles répondent sans cesse aux mêmes questions, les nouveaux ne trouvent pas les ressources, et des membres inondent les salons de messages. Les modérateurs s'épuisent et l'ambiance se dégrade. Ton bot rend le serveur vivant et autonome : commandes d'aide automatiques, quiz Python, points et classement pour récompenser l'entraide, et anti-spam.","**Les mots à connaître** : **Bot** : un programme connecté à une messagerie qui répond automatiquement aux messages et aux commandes. · **Commande** : un message qui commence par un préfixe, comme `!quiz` ou `!aide`. · **Programmation asynchrone** : `async` et `await` permettent au bot de gérer plusieurs conversations à la fois sans attendre. · **Jeton (token)** : le mot de passe secret du bot : il ne doit jamais être publié sur GitHub.","**Le principe** : le bot est un programme connecté en permanence à Discord. Il reçoit des **événements** (un message, un nouveau membre) et y répond. On utilise la bibliothèque `discord.py`.","**La programmation asynchrone** : `async def` et `await` permettent au bot d'attendre le réseau sans se bloquer, et de gérer des centaines de messages à la fois.","**Le jeton** du bot est un secret : il se met dans un fichier `.env` (lu avec `python-dotenv`), jamais dans le code ni sur GitHub. On active seulement les *intents* nécessaires.","**Une architecture propre** : la logique (analyse des commandes, classement, quiz, anti-spam) est en Python pur et testée ; le fichier `bot.py` ne fait que brancher cette logique sur Discord.","**Les décorateurs au service de l'API** : `@bot.commande(\"quiz\", aide=\"…\")` enregistre une fonction et sa description ; la commande `!aide` se construit toute seule.","**Héberger le bot** : sur un petit serveur ou un service qui fait tourner un processus 24 h/24 (Railway, fly.io, un Raspberry Pi), avec les journaux (`logging`) pour comprendre les erreurs."],"example":"import os\nimport discord\n\nintents = discord.Intents.default()\nintents.message_content = True\nclient = discord.Client(intents=intents)\n\n@client.event\nasync def on_message(message):\n    if message.author.bot:\n        return\n    if message.content == \"!ping\":\n        await message.channel.send(\"pong 🏓\")\n\nclient.run(os.environ[\"DISCORD_TOKEN\"])"},
     vscode: {
       todo: "Crée le dépôt pybot-discord (pip install discord.py python-dotenv pytest), un fichier .env ignoré par Git, et un serveur Discord de test. Code la logique ici (commandes.py, classement.py, antispam.py, quiz.py), puis branche-la dans bot.py et invite ton bot sur ton serveur.",
       git: "echo .env >> .gitignore\ngit switch -c commandes\ngit add pybot tests .gitignore\ngit commit -m \"Commandes, aide automatique et classement\"\ngit push -u origin commandes",
@@ -830,7 +746,7 @@ client.run(os.environ["DISCORD_TOKEN"])`,
     challenges: [
       {
         id: "s19-c1", type: "exercice", title: "Projet 4 · Comprendre une commande",
-        prompt: "Écris `analyser_commande(message, prefixe=\"!\")` :\n- si le message (sans les espaces autour) ne commence pas par le préfixe, renvoie `None` ;\n- sinon découpe le reste avec `shlex.split`, pour que les guillemets regroupent les mots : `'!rappel 10 \"réviser les listes\"'` → `(\"rappel\", [\"10\", \"réviser les listes\"])` ;\n- le nom de la commande est mis en **minuscules** ; un message réduit au préfixe renvoie `None` ;\n- si les guillemets ne sont pas fermés, renvoie `(\"erreur\", [\"Guillemets non fermés.\"])`.",
+        prompt: "**Mise en situation**\nUn serveur Discord d'entraide en programmation compte 2 000 membres. Les modérateurs bénévoles répondent sans cesse aux mêmes questions, les nouveaux ne trouvent pas les ressources, et des membres inondent les salons de messages. Les modérateurs s'épuisent et l'ambiance se dégrade. Ton bot rend le serveur vivant et autonome : commandes d'aide automatiques, quiz Python, points et classement pour récompenser l'entraide, et anti-spam.\n\n**Les mots à connaître**\n- **Bot** : un programme connecté à une messagerie qui répond automatiquement aux messages et aux commandes.\n- **Commande** : un message qui commence par un préfixe, comme `!quiz` ou `!aide`.\n- **Programmation asynchrone** : `async` et `await` permettent au bot de gérer plusieurs conversations à la fois sans attendre.\n- **Jeton (token)** : le mot de passe secret du bot : il ne doit jamais être publié sur GitHub.\n\n**Ce que ton programme doit faire**\nÉcris `analyser_commande(message, prefixe=\"!\")` :\n- si le message (sans les espaces autour) ne commence pas par le préfixe, renvoie `None` ;\n- sinon découpe le reste avec `shlex.split`, pour que les guillemets regroupent les mots : `'!rappel 10 \"réviser les listes\"'` → `(\"rappel\", [\"10\", \"réviser les listes\"])` ;\n- le nom de la commande est mis en **minuscules** ; un message réduit au préfixe renvoie `None` ;\n- si les guillemets ne sont pas fermés, renvoie `(\"erreur\", [\"Guillemets non fermés.\"])`.",
         starter: R`import shlex
 
 

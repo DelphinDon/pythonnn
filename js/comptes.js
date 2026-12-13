@@ -297,7 +297,7 @@
       h("div", { class: "eyebrow", text: "Bienvenue" }),
       h("h1", { id: "wlc-t", html: "Apprends Python en écrivant <em>du vrai code</em>" }),
       h("p", { class: "muted", text: "Des premières lignes aux projets professionnels : chaque défi est vérifié automatiquement dans ton navigateur, et la suite se débloque quand ton code fonctionne." }),
-      h("ul", { class: "wlc-nums" }, nb(String(PN.SECTIONS.length), "sections"), nb(String(PN.ALL.length), "défis corrigés"), nb("8", "grands projets"), nb("24", "épisodes audio")),
+      h("ul", { class: "wlc-nums" }, nb(String(PN.SECTIONS.length), "sections"), nb(String(PN.ALL.length), "défis corrigés"), nb(String(PN.SECTIONS.filter((s) => s.phase >= 4).length), "grands projets"), nb("24", "épisodes audio")),
       h("pre", { class: "wlc-code", "aria-hidden": "true", html: '<span class="k">def</span> <span class="f">apprendre</span>(toi):\n    <span class="k">while</span> toi.motivation:\n        toi.code()\n    <span class="k">return</span> <span class="s">"pro"</span>' }));
     function choices() {
       side.dataset.step = "";
@@ -723,7 +723,8 @@
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "") || "code";
   const isProject = (s) => s.n > 15;
   const sChals = (s) => PN.ALL.filter((x) => x.section === s);
-  const projSlug = (s) => { const m = /\(([a-z0-9-]+)\)\s*$/.exec(s.title || ""); return m ? m[1] : "projet-" + (s.n - 15); };
+  const DEPOTS = { s16: "gitpulse", s17: "observatoire-donnees", s18: "neon-escape", s19: "pybot-discord", s20: "habitapi", s21: "sentimetre", s22: "pyapprendre", s23: "portfolio", s24: "assistant-emploi", s25: "detection-fraude", s26: "surveillance-sites", s27: "assistant-documents", s28: "finances-perso", s29: "reservation-restaurant" };
+  const projSlug = (s) => { if (DEPOTS[s.id]) return DEPOTS[s.id]; const m = /\(([a-z0-9-]+)\)\s*$/.exec(s.title || ""); return m ? m[1] : "projet-" + (s.n - 15); };
   const projName = (s) => String(s.title || "").replace(/^Projet \d+\s*:\s*/, "").replace(/\s*\([a-z0-9-]+\)\s*$/, "");
   const shortTitle = (c) => String(c.title || "").split("·").slice(1).join("·").trim() || c.title;
   const bookNum = (c) => { const m = /(\d+\.\d+)/.exec(c.title || ""); return m ? m[1] : null; };
@@ -889,7 +890,7 @@
                 const name = nameIn.value.trim().replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "");
                 if (!name) return say(msg, "Donne un nom à ton dépôt.");
                 if (repos.some((r) => r.name.toLowerCase() === name.toLowerCase())) return say(msg, "Tu as déjà un dépôt « " + name + " » : choisis-le dans la liste, ou change de nom.");
-                repo = await ghApi("/user/repos", { method: "POST", body: JSON.stringify({ name, description: "Mon parcours Python, des bases aux projets professionnels : exercices du livre « Maîtriser Python » et 8 grands projets, vérifiés par des tests.", homepage: "https://pythonnn-eight.vercel.app", auto_init: true, private: false, has_wiki: false }) });
+                repo = await ghApi("/user/repos", { method: "POST", body: JSON.stringify({ name, description: "Mon parcours Python, des bases aux projets professionnels : exercices du livre « Maîtriser Python » et 14 grands projets, vérifiés par des tests.", homepage: "https://pythonnn-eight.vercel.app", auto_init: true, private: false, has_wiki: false }) });
                 own = true;
                 ghApi("/repos/" + g.login + "/" + name + "/topics", { method: "PUT", body: JSON.stringify({ names: ["python", "python3", "portfolio", "apprendre-python", "exercices"] }) }).catch(() => {});
                 await sleep(1200);

@@ -71,7 +71,7 @@
       const n = i + 1, tier = tierOfLevel(n);
       return {
         id: "niv-" + n, group: "niveau", title: "Niveau " + n, name: title, tier,
-        how: n === 1 ? "Offert dès ton arrivée sur Pythonnn." : n === TITLES.length ? "Termine tout le parcours : les 143 défis." : "Atteins " + PN.LV_T[i].toLocaleString("fr-FR") + " XP.",
+        how: n === 1 ? "Offert dès ton arrivée sur Pythonnn." : n === TITLES.length ? "Termine tout le parcours : les " + PN.ALL.length + " défis." : "Atteins " + PN.LV_T[i].toLocaleString("fr-FR") + " XP.",
         svg: () => medal({ tier, shape: tier, label: String(n), sub: n === TITLES.length ? "MAX" : "" }),
         prog: () => { const x = PN.xp(); return [Math.min(x, PN.LV_T[i]), PN.LV_T[i]]; },
         ok: () => PN.level().n >= n,

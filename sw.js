@@ -1,8 +1,9 @@
 /* Pythonnn — service worker : rend le site installable et utilisable hors ligne.
    - Fichiers du site : réseau d'abord (toujours la dernière version), copie de secours hors ligne.
    - Bibliothèques des CDN (versions figées) : cache d'abord, téléchargées une seule fois. */
-const VERSION = "pythonnn-v12-flash";
+const VERSION = "pythonnn-v13-pro-projets";
 const SHELL = [
+  "css/pro.css", "js/pro.js", "js/i18n.js", "js/data/langues.js", "js/data/maj.js",
   "./", "index.html", "css/style.css", "favicon.svg", "manifest.webmanifest", "img/fond.svg", "img/fond-clair.svg", "img/icon-192.png",
   "js/app.js", "css/delais.css", "js/data/flash.js", "js/badges.js", "css/badges.css", "js/runner.js", "js/py-worker.js", "js/harness.py", "js/music.js", "js/podcast.js", "css/podcast.css",
   "js/data/sections-1.js", "js/data/sections-2.js", "js/data/sections-3.js", "js/data/sections-4.js", "js/data/extra.js", "js/comptes.js", "js/data/duels.js", "css/comptes.css", "js/lecteur.js", "css/design.css",

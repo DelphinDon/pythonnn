@@ -34,7 +34,7 @@
     // page du livre où commence chaque chapitre (lue dans js/data/extra.js)
     const chapPage = (n) => { const s = SECTIONS[n - 1]; for (const c of (s ? s.challenges : [])) { const e = (window.EXTRA || {})[c.id]; if (e && e.ref && e.ref.chapPage) return e.ref.chapPage; } return 0; };
     const secDone = (s) => s.challenges.every((c) => PN.isDone(c.id));
-    const secOpen = (s) => { const i = SECTIONS.indexOf(s); return i === 0 || secDone(SECTIONS[i - 1]); };
+    const secOpen = (s) => { if (PN.sectionUnlocked) return PN.sectionUnlocked(s); const i = SECTIONS.indexOf(s); return i === 0 || secDone(SECTIONS[i - 1]); };
     const nb = (n) => Object.keys(L).filter((k) => +k === n).length;
     const ordre = Object.keys(L).map(Number).sort((a, b) => a - b);
     const nbEx = (n) => L[n].notions.reduce((a, x) => a + (x.html.match(/class="ex-src"/g) || []).length, 0);
@@ -113,7 +113,7 @@
         items.forEach((x) => { const st = x.querySelector(".ap-state"); if (st && !st.textContent) st.remove(); });
         v.append(h("div", { class: "ap-part" }, h("div", { class: "eyebrow", text: nom }), h("div", { class: "ap-grid" }, items)));
       });
-      v.append(h("p", { class: "muted", style: "font-size:0.8667rem", text: "Les 8 grands projets (sections 16 à 23) se font directement dans le Parcours : chaque étape y est expliquée." }));
+      v.append(h("p", { class: "muted", style: "font-size:0.8667rem", text: "Les 14 grands projets (sections 16 à 29) se font directement dans le Parcours : chaque étape y est expliquée." }));
       return v;
     }
 

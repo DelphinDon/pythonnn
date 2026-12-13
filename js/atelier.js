@@ -32,13 +32,13 @@
     (r.cartes || []).forEach(([f, b], i) => CARDS.push({ id: s.id + "-k" + i, s, lvl: niv.k[i] || 0, front: f, back: b }));
     (r.quiz || []).forEach(([q, c, a, e], i) => QUESTIONS.push({ id: s.id + "-q" + i, s, lvl: niv.q[i] || 0, q, c, a, e }));
   });
-  const unlocked = (s) => { const i = SECTIONS.indexOf(s); return i === 0 || SECTIONS[i - 1].challenges.every((c) => PN.isDone(c.id)); };
+  const unlocked = (s) => { if (PN.sectionUnlocked) return PN.sectionUnlocked(s); const i = SECTIONS.indexOf(s); return i === 0 || SECTIONS[i - 1].challenges.every((c) => PN.isDone(c.id)); };
   /* Progression : une section terminée donne toutes ses cartes ; dans la section en cours, seulement celles
      des défis déjà réussis, du défi en cours et du suivant. Les sections verrouillées ne donnent rien. */
   const secDone = (s) => s.challenges.every((c) => PN.isDone(c.id));
   function levelIn(s) { if (secDone(s)) return Infinity; if (!unlocked(s)) return -1; const i = s.challenges.findIndex((c) => !PN.isDone(c.id)); return i < 0 ? Infinity : i; }
   const reached = (x) => { const l = levelIn(x.s); return l >= 0 && x.lvl <= l + 1; };
-  function currentSection() { return SECTIONS.find((s) => unlocked(s) && !secDone(s)) || SECTIONS[SECTIONS.length - 1]; }
+  function currentSection() { const ok = (s) => (PN.sectionValid ? PN.sectionValid(s) : secDone(s)); return SECTIONS.find((s) => unlocked(s) && !ok(s)) || SECTIONS[SECTIONS.length - 1]; }
   function whereLabel() {
     const s = currentSection(), i = levelIn(s);
     if (i === Infinity) return "tout le parcours";

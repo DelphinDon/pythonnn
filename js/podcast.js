@@ -278,7 +278,7 @@
         el("span", { class: "pod-thumb", html: cover(ep.n) + '<span class="pod-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' }),
         btn,
         el("div", { class: "pod-body" },
-          el("div", { class: "pod-title" }, el("span", { class: "pod-num", text: ep.n === 0 ? "Intro" : (ep.n <= 15 ? "Ch. " : "Projet ") + (ep.n <= 15 ? ep.n : ep.n - 15) }), el("b", { text: ep.short })),
+          el("div", { class: "pod-title" }, el("span", { class: "pod-num", text: ep.n === 0 ? "Intro" : (ep.n <= 15 ? "Ch. " : "Projet ") + (ep.n <= 15 ? ep.n : ep.n === 23 ? 14 : ep.n - 15) }), el("b", { text: ep.short })),
           el("div", { class: "pod-line" }, el("div", { class: "pod-prog" }, fill), meta)),
         dl);
       function paint() {

@@ -2876,10 +2876,10 @@ window.FLASH = {
 }
 }
 ],
-"23": [
+"29": [
 {
-"id": "f23-1",
-"title": "Flash 23.1 · Les titres Markdown",
+"id": "f29-1",
+"title": "Flash 29.1 · Les titres Markdown",
 "prompt": "Écris `titre_html(ligne)` : `\"# Bonjour\"` donne `\"<h1>Bonjour</h1>\"`, `\"## Bonjour\"` donne `\"<h2>Bonjour</h2>\"` (jusqu'à 6 `#`). Une ligne sans `#` est renvoyée telle quelle.",
 "starter": "def titre_html(ligne):\n    pass\n",
 "hints": [
@@ -2905,8 +2905,8 @@ window.FLASH = {
 }
 },
 {
-"id": "f23-2",
-"title": "Flash 23.2 · Le gras",
+"id": "f29-2",
+"title": "Flash 29.2 · Le gras",
 "prompt": "Écris `gras(texte)` avec `re.sub` : `**mot**` devient `<strong>mot</strong>`.",
 "starter": "import re\n\ndef gras(texte):\n    pass\n",
 "hints": [
@@ -2928,8 +2928,8 @@ window.FLASH = {
 }
 },
 {
-"id": "f23-3",
-"title": "Flash 23.3 · Les liens",
+"id": "f29-3",
+"title": "Flash 29.3 · Les liens",
 "prompt": "Écris `liens(texte)` : `[texte](adresse)` devient `<a href=\"adresse\">texte</a>`.",
 "starter": "import re\n\ndef liens(texte):\n    pass\n",
 "hints": [
@@ -2951,8 +2951,8 @@ window.FLASH = {
 }
 },
 {
-"id": "f23-4",
-"title": "Flash 23.4 · Les listes à puces",
+"id": "f29-4",
+"title": "Flash 29.4 · Les listes à puces",
 "prompt": "Écris `liste_html(lignes)` : des lignes `\"- élément\"` deviennent `\"<ul><li>élément</li>…</ul>\"`.",
 "starter": "def liste_html(lignes):\n    pass\n",
 "hints": [
@@ -2974,8 +2974,8 @@ window.FLASH = {
 }
 },
 {
-"id": "f23-5",
-"title": "Flash 23.5 · Le nom de la page",
+"id": "f29-5",
+"title": "Flash 29.5 · Le nom de la page",
 "prompt": "Écris `nom_page(titre)` : minuscules, lettres et chiffres gardés, tout le reste devient `-` (sans `-` répétés ni au bord), puis `.html`. `\"Mes projets : 2026 !\"` donne `\"mes-projets-2026.html\"`.",
 "starter": "import re\n\ndef nom_page(titre):\n    pass\n",
 "hints": [

@@ -8,9 +8,9 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 
 ## Fonctionnalités
 
-- **23 sections, 143 défis**, alignés sur le livre :
-  - sections 1 à 15 = chapitres 1 à 15 : des variables aux bases de données, avec **42 mini-projets** (éco-trajet, simulateur de crédit, casseur de code César, jeu de la vie, moteur de recommandation de films, analyseur WhatsApp, bilan Spotify, générateur de Markov, détecteur d'intrusions, écosystème proies-prédateurs, moteur physique 2D, art génératif SVG, crible infini, explorateur de séismes, mini moteur de recherche…) ;
-  - sections 16 à 23 = les **8 grands projets** : GitPulse (outil CLI publié sur PyPI), l'Observatoire (journalisme de données), Neon Escape (jeu Pygame avec IA A\*), PyBot (bot Discord), HabitAPI (API REST), Sentimètre (apprentissage automatique), PyApprendre (site Flask avec API et tuteur IA) et **votre propre portfolio**, construit de A à Z et mis en ligne avec GitHub Actions.
+- **29 sections, 194 défis**, alignés sur le livre :
+  - sections 1 à 15 = chapitres 1 à 15 : des variables aux bases de données, avec **69 mini-projets** tirés de situations réelles (empreinte carbone d'un trajet, simulateur de prêt immobilier, calcul du salaire net, distributeur de billets, nettoyage d'un fichier clients, gestion de stock, mini CRM, tableau de bord des ventes, validation de SIRET, calcul de l'impôt sur le revenu, extracteur de factures, système de paie, limiteur de requêtes, suivi de candidatures en SQLite…). Chaque sujet commence par une mise en situation et les mots à connaître ; 2 mini-projets au choix suffisent pour ouvrir le chapitre suivant ;
+  - sections 16 à 29 = les **14 grands projets**, tous ouverts une fois les chapitres validés : analyse d'activité de dépôts Git, observatoire de données publiques, jeu d'arcade avec IA, bot Discord d'entraide, API REST de suivi d'habitudes, analyse de sentiment d'avis clients, plateforme d'apprentissage en Flask, assistant de recherche d'emploi, détection de fraude bancaire, surveillance de sites web, assistant qui répond à partir de documents, application de finances personnelles, système de réservation de restaurant et **votre propre portfolio** (ouvert après 3 grands projets), construit de A à Z et mis en ligne avec GitHub Actions.
 - **Python dans le navigateur** grâce à [Pyodide](https://pyodide.org) : rien à installer pour commencer.
 - **Correction automatique** : chaque défi a des tests. En cas d'erreur, le site explique le problème en français (ligne, type d'erreur, conseil) et tu recommences jusqu'à ce que ce soit juste.
 - **Avant chaque défi** : les notions à maîtriser (avec la page du livre), un lien vers la leçon de la section et vers le passage exact du livre.
@@ -90,7 +90,7 @@ pythonnn/
         ├── sections-1.js   # sections 1 à 10 (chapitres 1 à 10)
         ├── sections-2.js   # sections 11 à 15 (chapitres 11 à 15)
         ├── sections-3.js   # sections 16 à 19 (projets 1 à 4)
-        ├── sections-4.js   # sections 20 à 23 (projets 5 à 8)
+        ├── sections-4.js   # sections 20 à 29 (projets 5 à 14, le portfolio en dernier)
         ├── revisions.js    # cartes de révision et questions de quiz, par section
         ├── duels.js        # les 15 problèmes des défis entre joueurs
         └── extra.js        # généré : code de départ du site, sorties attendues, notions, pages du livre
