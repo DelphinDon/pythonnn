@@ -13,6 +13,7 @@
 
   /* ---------- 1. fond ---------- */
   (function bg() {
+    if (window.ANIM_BG) return; /* js/anim.js dessine le fond */
     const cv = mk("canvas", { id: "pro-bg", "aria-hidden": "true" });
     document.body.prepend(cv);
     const ctx = cv.getContext("2d");
@@ -165,8 +166,12 @@
     if (!/^(section-|defi-|apprendre|cartes|quiz|atelier|flash-)/.test(h)) return;
     const app = document.getElementById("app"), v = app && app.firstElementChild;
     if (!v || v.querySelector(".pro-note")) return;
-    v.prepend(mk("div", { class: "pro-note", role: "note", "data-noi18n": "" }, mk("b", {}, "FR"),
-      L("", "Lessons, exercises and quizzes are in French for now. English versions will come with the translated book.", "Lektionen, Übungen und Quiz sind vorerst auf Französisch. Die deutschen Fassungen kommen mit dem übersetzten Buch.")));
+    /* contenu traduit (js/data/contenu-en.js / contenu-de.js) : on ne prévient que de ce qui reste en français */
+    const C = window.I18N_CONTENU, reste = !C || C.restants > 0, defi = /^(defi-|flash-)/.test(h);
+    if (!reste && !defi) return;
+    const txt = (defi ? L("", "Code and program output stay in French: the checker compares the output word for word, exactly as shown in the example. ", "Code und Programmausgabe bleiben auf Französisch: Die Prüfung vergleicht die Ausgabe Wort für Wort, genau wie im Beispiel. ") : "")
+      + (reste ? L("", "Some texts are still being translated and appear in French for now.", "Einige Texte werden noch übersetzt und erscheinen vorerst auf Französisch.") : "");
+    v.prepend(mk("div", { class: "pro-note", role: "note", "data-noi18n": "" }, mk("b", {}, "FR"), txt.trim()));
   }
 
   /* ---------- montage ---------- */

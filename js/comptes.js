@@ -33,7 +33,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o || {}));
   const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + " min " : "") + String(s % 60).padStart(m ? 2 : 1, "0") + " s"; };
   const fmtClock = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
-  const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 50 ? "à l'instant" : s < 3600 ? "il y a " + Math.round(s / 60) + " min" : s < 86400 ? "il y a " + Math.round(s / 3600) + " h" : "le " + new Date(t).toLocaleDateString("fr-FR"); };
+  const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 50 ? "à l'instant" : s < 3600 ? "il y a " + Math.round(s / 60) + " min" : s < 86400 ? "il y a " + Math.round(s / 3600) + " h" : "le " + new Date(t).toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR")); };
   const ready = () => !!sb;
   const DUELS = () => window.DUELS || [];
   const duelDef = (id) => DUELS().find((d) => d.id === id);
@@ -755,7 +755,7 @@
   const cell = (t) => String(t).replace(/\|/g, "-");
   const mdLink = (text, path) => "[" + cell(text) + "](" + encodeURI(path) + ")";
   const stat = (c) => (PN.isDone(c.id) ? "✅ réussi" : "🚧 en cours");
-  const today = () => new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const today = () => new Date().toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { day: "numeric", month: "long", year: "numeric" });
 
   function readmeRoot(g, has) {
     const secs = PN.SECTIONS, all = PN.ALL;

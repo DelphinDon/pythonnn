@@ -179,7 +179,7 @@
     if (dailyKey !== k) dailyOpen = false;
     dailyKey = k;
     const c = notionOfDay(k), q = CIT.length ? CIT[((dayNum(k) % CIT.length) + CIT.length) % CIT.length] : null;
-    const date = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    const date = new Date().toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { weekday: "long", day: "numeric", month: "long" });
     const ans = c ? h("div", { class: "daily-ans", hidden: !dailyOpen, html: md(c.back) }) : null;
     const tog = c ? h("button", { class: "linkbtn daily-tog", type: "button", text: dailyOpen ? "Cacher la réponse" : "Voir la réponse", "aria-expanded": String(dailyOpen),
       onclick: () => { dailyOpen = !dailyOpen; ans.hidden = !dailyOpen; tog.textContent = dailyOpen ? "Cacher la réponse" : "Voir la réponse"; tog.setAttribute("aria-expanded", String(dailyOpen)); Sfx.play("flip"); } }) : null;
@@ -240,7 +240,7 @@
         h("h2", { text: total ? plural(total, "carte") + " à réviser" : "Tout est à jour !" }),
         h("p", { class: "muted", text: total
           ? (d.due.length ? plural(d.due.length, "carte") + " à revoir" : "Aucune carte en retard") + (d.fresh.length ? " · " + plural(d.fresh.length, "nouvelle") : "") + ". Cinq minutes par jour suffisent : chaque carte revient juste avant que tu l'oublies."
-          : (next ? "Prochaine révision le " + new Date(next + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + ". " : "") + "Tu peux t'entraîner librement en attendant, sans changer ton planning." }),
+          : (next ? "Prochaine révision le " + new Date(next + "T12:00:00").toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { weekday: "long", day: "numeric", month: "long" }) + ". " : "") + "Tu peux t'entraîner librement en attendant, sans changer ton planning." }),
         h("div", { class: "row at-actions" },
           total ? h("button", { class: "btn primary", type: "button", html: IC.play + " Réviser maintenant", onclick: () => startCards(wrap, shuffle(d.due).concat(shuffle(d.fresh)), true) }) : null,
           h("button", { class: "btn", type: "button", html: IC.repeat + " Entraînement libre", disabled: !pool.length, onclick: () => startCards(wrap, shuffle(pool).slice(0, 20), false) }),

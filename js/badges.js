@@ -171,7 +171,7 @@
         h("div", { class: "bdg-art", html: b.svg() }),
         h("b", { text: b.title }),
         h("span", { class: "bdg-name", text: b.group === "niveau" ? b.name : b.name }),
-        ok ? h("span", { class: "bdg-when", text: seen ? "Gagné le " + new Date(seen).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "Gagné" })
+        ok ? h("span", { class: "bdg-when", text: seen ? "Gagné le " + new Date(seen).toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { day: "numeric", month: "long" }) : "Gagné" })
           : [h("span", { class: "bdg-how", text: b.how }),
             max > 1 ? h("div", { class: "bar bdg-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(max), "aria-valuenow": String(p) }, h("i", { style: "width:" + Math.round((p / max) * 100) + "%" })) : null,
             max > 1 ? h("span", { class: "bdg-p", text: p.toLocaleString("fr-FR") + " / " + max.toLocaleString("fr-FR") }) : null]);

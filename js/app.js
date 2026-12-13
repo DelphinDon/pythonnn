@@ -726,7 +726,7 @@
           h("p", { class: "muted", text: "Télécharge-le et garde-le à côté de toi : 15 chapitres, des centaines d'exemples et les grands projets, dans le même ordre que le parcours." }),
           h("div", { class: "row" }, h("a", { class: "btn go", href: LIVRE_PDF, download: "Maitriser-Python.pdf", target: "_blank", rel: "noopener", html: I.book + "Télécharger le livre (PDF)" })))),
       h("div", { class: "panel" }, h("h2", { text: "Questions fréquentes" }),
-        h("div", { class: "faq" }, faq.map(([q, r]) => h("details", null, h("summary", { text: q }), h("p", { class: "muted", text: r }))))),
+        h("div", { class: "faq" }, faq.map(([q, r]) => h("details", null, h("summary", { text: q }), h("p", { class: "muted", html: r }))))),
       h("div", { class: "row", style: "justify-content:center" }, h("a", { class: "btn go", href: "#parcours", html: I.play + "Commencer le parcours" })));
   }
   const aboutStep = (n, t, d) => h("div", { class: "panel about-step" }, h("span", { class: "about-n", text: n }), h("h3", { text: t }), h("p", { class: "muted", text: d }));
@@ -757,7 +757,7 @@
         "Tu peux retirer cet accès à tout moment depuis la page Compte, ou sur GitHub : Settings, Applications, Authorized OAuth Apps.",
       ]),
       bloc("Services tiers", [
-        "Pour fonctionner, le site charge des fichiers depuis des services publics : les polices de caractères (Google Fonts), l'éditeur de code (cdnjs, Cloudflare) et le moteur Python (jsDelivr). Comme pour tout site web, ces services reçoivent l'adresse IP de ton appareil au moment du téléchargement.",
+        "Pour fonctionner, le site charge le moteur Python (Pyodide) depuis le service public jsDelivr, au premier défi. Comme pour tout site web, ce service reçoit l'adresse IP de ton appareil au moment du téléchargement. Les polices de caractères et l'éditeur de code sont hébergés directement sur Pythonnn.",
         "Si tu utilises un compte, le site échange des données avec Supabase (connexion et synchronisation) et, si tu le demandes, avec GitHub.",
         "L'hébergeur peut conserver des journaux techniques (adresse IP, date, page demandée) pour la sécurité du service.",
       ]),
@@ -835,7 +835,7 @@
           h("div", { class: "spacer" }), seg),
         h("div", { class: "reg-term", "aria-hidden": "true", html: '<span class="k">&gt;&gt;&gt;</span> pythonnn.<span class="f">regularite</span>(jours=<span class="n">' + regRange + '</span>)' }),
         h("div", { class: "reg-kpis" },
-          kpi(active + "/" + regRange, "jours actifs"), kpi(String(total), "actions"), kpi(String(defis), "défis réussis"), kpi(best.y ? String(best.y) : "–", best.y ? "record, le " + best.d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "record")),
+          kpi(active + "/" + regRange, "jours actifs"), kpi(String(total), "actions"), kpi(String(defis), "défis réussis"), kpi(best.y ? String(best.y) : "–", best.y ? "record, le " + best.d.toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { day: "numeric", month: "short" }) : "record")),
         regChart(days),
         h("div", { class: "row reg-foot" },
           h("p", { class: "muted", text: "Chaque défi réussi, case cochée ou quart d'heure de concentration compte une action. Vise un peu chaque jour plutôt que beaucoup une fois par semaine." }),
@@ -843,7 +843,7 @@
         h("details", { class: "reg-table" }, h("summary", { text: "Voir les données en tableau" }),
           h("div", { class: "reg-table-wrap" }, h("table", null,
             h("thead", null, h("tr", null, h("th", { text: "Jour" }), h("th", { text: "Actions" }), h("th", { text: "Défis réussis" }), h("th", { text: "Minutes de concentration" }))),
-            h("tbody", null, days.slice().reverse().map((x) => h("tr", null, h("td", { text: x.d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) }), h("td", { text: String(x.y) }), h("td", { text: String((x.e && x.e.d) || 0) }), h("td", { text: String((x.e && x.e.m) || 0) }))))))));
+            h("tbody", null, days.slice().reverse().map((x) => h("tr", null, h("td", { text: x.d.toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { weekday: "short", day: "numeric", month: "short" }) }), h("td", { text: String(x.y) }), h("td", { text: String((x.e && x.e.d) || 0) }), h("td", { text: String((x.e && x.e.m) || 0) }))))))));
     };
     paint();
     return panel;
@@ -872,7 +872,7 @@
     let g = "";
     for (let k = 0; k <= 4; k++) { const v = (top / 4) * k, y = Y(v).toFixed(1); g += '<line class="rg-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/><text class="rg-ax" x="' + (L - 8) + '" y="' + y + '" dy="0.32em" text-anchor="end">' + v + "</text>"; }
     const step = n <= 30 ? 7 : 14;
-    days.forEach((x, i) => { if ((n - 1 - i) % step === 0) g += '<text class="rg-ax" x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (i === n - 1 ? "auj." : x.d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "")) + "</text>"; });
+    days.forEach((x, i) => { if ((n - 1 - i) % step === 0) g += '<text class="rg-ax" x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (i === n - 1 ? (window.I18N && I18N.lang === "en" ? "today" : window.I18N && I18N.lang === "de" ? "heute" : "auj.") : x.d.toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { day: "numeric", month: "short" }).replace(".", "")) + "</text>"; });
     // repères des jours réussis (flamme) : petits points sur la ligne de base
     let ticks = ""; days.forEach((x, i) => { if (x.ok) ticks += '<rect class="rg-ok" x="' + (X(i) - 1.5).toFixed(1) + '" y="' + (Y(0) + 4) + '" width="3" height="5" rx="1.5"/>'; });
     const last = pts[n - 1];
@@ -891,7 +891,7 @@
       cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
       dot.setAttribute("cx", X(i)); dot.setAttribute("cy", Y(x.y)); dot.setAttribute("visibility", "visible");
       const e = x.e || {};
-      tip.innerHTML = "<b>" + esc(x.d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })) + "</b><span>" + x.y + " action" + (x.y > 1 ? "s" : "") + "</span><small>" + (e.d || 0) + " défi(s) réussi(s) · " + (e.m || 0) + " min de concentration" + (x.ok ? " · flamme allumée" : "") + "</small>";
+      tip.innerHTML = "<b>" + esc(x.d.toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { weekday: "long", day: "numeric", month: "long" })) + "</b><span>" + x.y + " action" + (x.y > 1 ? "s" : "") + "</span><small>" + (e.d || 0) + " défi(s) réussi(s) · " + (e.m || 0) + " min de concentration" + (x.ok ? " · flamme allumée" : "") + "</small>";
       tip.hidden = false;
       const px = (X(i) / W) * r.width;
       tip.style.left = Math.max(70, Math.min(r.width - 70, px)) + "px";
@@ -936,7 +936,7 @@
     if (window.Vivant) Vivant.wordsIn(h1);
     const badge = h("div", { class: "level-badge", title: "Niveau " + lv.n + " · " + lv.title, text: String(lv.n) });
     if (window.Vivant) Vivant.badge(badge);
-    return { slot: g.slot, h1, sub: g.sub ? sub : null, badge, eyebrow: h("div", { class: "eyebrow" }, emo, h("span", { text: new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) })) };
+    return { slot: g.slot, h1, sub: g.sub ? sub : null, badge, eyebrow: h("div", { class: "eyebrow" }, emo, h("span", { text: new Date().toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { weekday: "long", day: "numeric", month: "long" }) })) };
   }
 
   /* ---------- carte « flamme » de l'accueil ---------- */
@@ -1301,7 +1301,7 @@
     if (ex.kind === "io") {
       pre.innerHTML = ex.segs.map(([k, v]) => k === "p" ? '<span class="sp">' + esc(v) + "</span>" : k === "i" ? '<span class="si">' + esc(v) + "</span>\n" : '<span class="so">' + esc(v) + "</span>").join("").replace(/\n$/, "");
       note = h("div", { class: "sample-note" },
-        h("p", { class: "muted", html: ex.inputs.length ? "Saisies tapées : " + ex.inputs.map((i) => '<code class="si">' + esc(i) + "</code>").join(" ") + ". En vert, ce que ton programme affiche." : "Ce programme ne demande aucune saisie. En vert, ce qu'il affiche." }),
+        h("p", { class: "muted", html: ex.inputs.length ? '<span class="t">Saisies tapées :</span> ' + ex.inputs.map((i) => '<code class="si">' + esc(i) + "</code>").join(" ") + '. <span class="t">En vert, ce que ton programme affiche.</span>' : "Ce programme ne demande aucune saisie. En vert, ce qu'il affiche." }),
         ex.expect.length ? h("p", { class: "muted", html: "La correction vérifie que ta sortie contient <b>exactement</b> " + (ex.expect.length > 1 ? "ces lignes" : "cette ligne") + " (majuscules et espaces en trop tolérés) :" }) : null,
         ex.expect.length ? h("ul", { class: "expect-lines", html: ex.expect.map((e) => "<li><code>" + esc(e) + "</code></li>").join("") }) : null);
     } else {
@@ -1615,7 +1615,7 @@
         });
         return h("div", { class: "entry" + (e.resolved ? " resolved" : "") },
           h("span", { class: "pill " + e.type, text: e.resolved ? "Résolue" : L[e.type] }),
-          h("div", { style: "min-width:0" }, h("p", { text: e.text }), h("div", { class: "meta", text: [new Date(e.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }), s ? "Section " + s.n + " · " + s.title : ""].filter(Boolean).join(" · ") })),
+          h("div", { style: "min-width:0" }, h("p", { text: e.text }), h("div", { class: "meta", text: [new Date(e.date).toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { day: "numeric", month: "short", year: "numeric" }), s ? "Section " + s.n + " · " + s.title : ""].filter(Boolean).join(" · ") })),
           h("div", { class: "acts" },
             e.type === "diff" ? h("button", { class: "linkbtn", type: "button", text: e.resolved ? "Rouvrir" : "Marquer résolue", onclick: () => { e.resolved = !e.resolved; if (e.resolved) bumpDay("a"); save(); renderList(); } }) : null, del));
       }));
@@ -1939,5 +1939,5 @@
   if (window.Vivant) Vivant.autoTour(); // vivant : visite guidée, une seule fois
   if (!PN.welcome && !S.name && !localStorage.getItem(KEY + ":vu")) { try { localStorage.setItem(KEY + ":vu", "1"); } catch (e) {} onboarding(); }
   // Précharge Python en arrière-plan après l'affichage.
-  setTimeout(() => PyRunner.warmup(), 1500);
+  (function () { const c = navigator.connection || {}; if (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || "")) return; const go = () => (window.requestIdleCallback ? requestIdleCallback(() => PyRunner.warmup(), { timeout: 4000 }) : PyRunner.warmup()); setTimeout(go, 8000); })(); // vitesse : Python (10 Mo) attend que la page soit prête
 })();

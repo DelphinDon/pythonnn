@@ -1,0 +1,68 @@
+/* Pythonnn · animation (13 décembre 2026), chargé après pro.css. Voir js/anim.js. */
+:root { --an-ease: cubic-bezier(.2,.8,.2,1); }
+
+/* le fond (img/fond.svg + aurore de design.css) reste ; js/anim.js ajoute le canevas animé */
+
+/* barre de lecture */
+.an-progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 100; transform-origin: 0 50%; transform: scaleX(0);
+  background: linear-gradient(90deg, var(--blue, #5b8def), var(--yellow, #f2c84b)); pointer-events: none; transition: transform .1s linear; }
+/* barre du haut qui se resserre */
+.topbar { transition: box-shadow .3s var(--an-ease), padding .3s var(--an-ease), background .3s; }
+.an-scrolled .topbar { box-shadow: 0 8px 30px -12px rgba(0,0,0,.55); }
+
+/* entrée des pages : cascade */
+.an-in { animation: anIn .6s var(--an-ease) both; animation-delay: calc(var(--an-i, 0) * 45ms + 60ms); }
+@keyframes anIn { from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.an-w { display: inline-block; animation: anWord .7s var(--an-ease) both; animation-delay: calc(var(--an-w, 0) * 55ms); }
+@keyframes anWord { from { opacity: 0; transform: translateY(.45em); filter: blur(4px); } }
+
+/* cartes qui s'inclinent */
+.an-tilt { transform: perspective(900px) rotateX(var(--an-rx, 0)) rotateY(var(--an-ry, 0)) translateY(-2px); transition: transform .15s ease-out, border-color .2s, box-shadow .25s; will-change: transform; }
+.panel, .stat, .path a, .chal-list a, .at-card, .bd-card, .lp-card { transition: transform .45s var(--an-ease), border-color .2s, box-shadow .25s; }
+.an-tilt:not(.panel) { box-shadow: 0 14px 34px -18px color-mix(in srgb, var(--blue, #5b8def) 55%, transparent); }
+.path a, .chal-list a, .stat { position: relative; }
+.path a::before, .chal-list a::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--blue, #5b8def) 14%, transparent), transparent 70%); }
+.path a.an-tilt::before, .chal-list a.an-tilt::before { opacity: 1; }
+
+/* boutons */
+.btn, .pro-ib, .at-tab { position: relative; overflow: hidden; }
+.btn.primary, .btn.go { transition: transform .25s var(--an-ease), background .2s, box-shadow .25s !important; }
+.btn.primary.an-mag, .btn.go.an-mag { transform: translate(var(--an-tx, 0), var(--an-ty, 0)); box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--blue, #5b8def) 75%, transparent) !important; }
+.btn.primary::before, .btn.go::before { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.22) 50%, transparent 70%); }
+.btn.primary:hover::before, .btn.go:hover::before { animation: anShine .9s var(--an-ease); }
+@keyframes anShine { to { transform: translateX(120%); } }
+.an-ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .18; transform: scale(0); animation: anRipple .6s ease-out forwards; }
+@keyframes anRipple { to { transform: scale(1); opacity: 0; } }
+
+/* navigation : soulignement qui glisse, icônes qui réagissent */
+.nav a svg { transition: transform .3s var(--an-ease); }
+.nav a:hover svg { transform: translateY(-2px) scale(1.08); }
+.nav a[aria-current="page"]::after { animation: anUnder .45s var(--an-ease) both; transform-origin: 50% 50%; }
+@keyframes anUnder { from { transform: scaleX(0); opacity: 0; } }
+
+/* barres de progression avec reflet qui passe */
+.bar > i { position: relative; overflow: hidden; }
+.bar > i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-100%); animation: anBar 3.2s ease-in-out 1.2s infinite; }
+@keyframes anBar { 60%, 100% { transform: translateX(100%); } }
+
+/* puce du moteur Python qui respire pendant le chargement */
+.engine[data-s="loading"] { animation: anBreath 1.4s ease-in-out infinite; }
+@keyframes anBreath { 50% { opacity: .55; } }
+
+/* tout calmer si demandé */
+:root[data-motion="reduce"] .an-in, :root[data-motion="reduce"] .an-w, :root[data-motion="reduce"] .bar > i::before,
+:root[data-motion="reduce"] .engine, :root[data-motion="reduce"] .an-ripple { animation: none !important; }
+:root[data-motion="reduce"] .an-tilt, :root[data-motion="reduce"] .an-mag { transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .an-in, .an-w, .bar > i::before, .engine, .an-ripple { animation: none !important; }
+  .an-tilt, .an-mag { transform: none !important; }
+}
+@media (hover: none) { .an-tilt { transform: none; } }
+
+/* note « NB » au-dessus de l'éditeur quand le code de départ contient pass (js/nb.js) */
+.nb-pass { margin: 0 0 8px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--yellow, #f2c84b) 45%, transparent); border-left-width: 3px; border-radius: 8px;
+  background: color-mix(in srgb, var(--yellow, #f2c84b) 8%, transparent); font-size: .86rem; line-height: 1.45; color: var(--fg, #e7eaf0); }
+.nb-pass b { color: var(--yellow, #f2c84b); margin-right: 6px; letter-spacing: .04em; }
+.nb-pass[hidden] { display: none; }

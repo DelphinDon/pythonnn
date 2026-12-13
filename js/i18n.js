@@ -53,23 +53,73 @@
   };
   if (lang === "fr") return;
 
-  const SKIP = "script,style,pre,code,textarea,.CodeMirror,[data-noi18n],.qz-q,.fc-text,.lecon-body";
+  const SKIP = "script,style,pre,code,textarea,.CodeMirror,[data-noi18n],.qz-q,.fc-text,.lecon-body,svg";
+  /* recherche dans I18N_HTML (js/data/langues-plus.js) : clé exacte, puis clé avec les nombres remplacés par # (remis dans l'ordre) */
+  const NUM = /\d+(?:[.,]\d+)?/g;
+  function gen(k) {
+    const H = window.I18N_HTML || {}; let t = H[k];
+    if (t) return t[idx];
+    const nums = k.match(NUM); t = nums && H[k.replace(NUM, "#")];
+    if (!t) return null;
+    let i = 0; return t[idx].replace(/#/g, () => (nums[i++] ?? "#"));
+  }
   const ATTRS = ["placeholder", "title", "aria-label"];
+  /* Phrases découpées par du code, du gras ou un lien (« Ouvre ton dépôt <code>…</code> sur <a>github.com</a> ») :
+     on traduit le bloc entier. Clé = le HTML du bloc sans attributs ni espaces en trop, chiffres remplacés par # si besoin.
+     La traduction garde les mêmes balises dans le même ordre : seuls les textes sont remplacés, les liens et boutons restent intacts. */
+  const INLINE = "code,b,strong,em,i,kbd,a,u,mark,sup,sub,br,small,span:not([class])";
+  const skel = (el) => norm(el.innerHTML.replace(/<(\/?)([a-z0-9]+)[^>]*>/gi, (m, c, t) => "<" + c + t.toLowerCase() + ">").replace(/&nbsp;/g, " "));
+  function blockOf(n) { let b = n.parentElement; while (b && b.matches(INLINE) && b.parentElement && b.parentElement !== document.body) b = b.parentElement; return b; }
+  function sync(live, tpl) {
+    const le = [...live.childNodes].filter((x) => x.nodeType === 1), te = [...tpl.childNodes].filter((x) => x.nodeType === 1);
+    if (le.length !== te.length || le.some((x, i) => x.tagName !== te[i].tagName)) return false;
+    /* textes entre les éléments : segment k = textes avant l'élément k */
+    const seg = (el) => { const out = [[]]; el.childNodes.forEach((x) => { if (x.nodeType === 1) out.push([]); else if (x.nodeType === 3) out[out.length - 1].push(x); }); return out; };
+    const ls = seg(live), ts = seg(tpl);
+    for (let k = 0; k < ls.length; k++) {
+      const txt = ts[k].map((x) => x.nodeValue).join("");
+      if (ls[k].length) { ls[k][0].nodeValue = txt; for (let j = 1; j < ls[k].length; j++) ls[k][j].nodeValue = ""; }
+      else if (txt) { const ref = k < le.length ? le[k] : null; live.insertBefore(document.createTextNode(txt), ref); }
+    }
+    for (let i = 0; i < le.length; i++) if (!le[i].closest(SKIP) || le[i].matches("code,kbd")) { if (!le[i].matches("code,kbd")) sync(le[i], te[i]); }
+    return true;
+  }
+  function block(n) {
+    const b = blockOf(n);
+    if (!b || b === document.body || b.closest(SKIP)) return false;
+    const k = skel(b);
+    if (b.dataset.i18nb === k) return false;
+    const out = gen(k); if (!out) return false;
+    const tpl = document.createElement("div"); tpl.innerHTML = out;
+    busy = true;
+    try { if (!sync(b, tpl)) { if (b.querySelector("button,input,select,textarea,[onclick]")) return false; b.innerHTML = out; } b.dataset.i18nb = skel(b); }
+    finally { busy = false; }
+    return true;
+  }
   function textNode(n) {
     const v = n.nodeValue;
     if (!v || !/[A-Za-zÀ-ÿ]/.test(v)) return;
     const p = n.parentElement;
     if (!p || p.closest(SKIP)) return;
     const hh = p.closest(".hello h1"); if (hh) { I.greet(hh); return; }
+    /* phrase avec du code, du gras ou un lien : d'abord le bloc entier, avant que ses morceaux soient traduits un par un */
+    const bl = blockOf(n);
+    if (bl && bl !== document.body && [...bl.children].some((c) => c.tagName !== "BR") && block(n)) return;
     const out = tr(v);
     if (out !== v && norm(out) !== norm(v)) {
       const lead = v.match(/^\s*/)[0], trail = v.match(/\s*$/)[0];
       n.nodeValue = lead + out + trail;
+    } else if (/[A-Za-zÀ-ÿ]{2}/.test(v)) {
+      const g = gen(norm(v));
+      if (g) { const lead = v.match(/^\s*/)[0], trail = v.match(/\s*$/)[0]; n.nodeValue = lead + g + trail; }
+      else block(n);
     }
   }
+  I.skel = skel; I.blockOf = blockOf;
+  const SKIP_ATTR = SKIP.replace(",svg", "");
   function el(e) {
-    if (e.closest && e.closest(SKIP)) return;
-    for (const a of ATTRS) { const v = e.getAttribute && e.getAttribute(a); if (v) { const o = tr(v); if (o !== v) e.setAttribute(a, o); } }
+    if (e.closest && e.closest(SKIP_ATTR)) return;
+    for (const a of ATTRS) { const v = e.getAttribute && e.getAttribute(a); if (v) { let o = tr(v); if (o === v) o = gen("@" + norm(v)) || v; if (o !== v) e.setAttribute(a, o); } }
   }
   function walk(root) {
     if (root.nodeType === 3) return textNode(root);
@@ -78,8 +128,9 @@
     root.querySelectorAll && root.querySelectorAll(".hello h1").forEach((x) => I.greet(x));
     el(root);
     root.querySelectorAll("[placeholder],[title],[aria-label]").forEach(el);
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let n; while ((n = w.nextNode())) textNode(n);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), all = [];
+    let n; while ((n = w.nextNode())) all.push(n);
+    for (const t of all) if (t.isConnected) textNode(t); /* liste figée : une traduction de bloc peut remplacer des nœuds */
   }
   let busy = false;
   const mo = new MutationObserver((list) => {

@@ -14,6 +14,12 @@
      texte: { fr: "Chapitre 6 revu. Télécharge le nouveau PDF pour rester aligné avec le site.", en: "...", de: "..." },
      action: { fr: "Télécharger le livre", en: "Download the book", de: "Buch herunterladen" } }, */
 window.MAJ = [
+  { id: "rapide-anime-langues-2026-12", date: "2026-12-14", type: "site", bandeau: true, lien: "#parametres",
+    titre: { fr: "Site plus rapide, plus animé, et traduit en anglais et en allemand", en: "Faster, more animated site, now translated into English and German", de: "Schnellere, lebendigere Website, jetzt auf Englisch und Deutsch" },
+    texte: { fr: "Le site s'affiche tout de suite (polices et éditeur hébergés sur le site, Python chargé seulement quand il sert). Nouveau fond Python animé : du vrai code qui s'écrit tout seul et deux rubans aux couleurs du logo. En anglais et en allemand, toute l'interface est traduite, ainsi que les titres, objectifs et résumés des sections ; les énoncés et les leçons suivent.",
+             en: "The site now shows up instantly (fonts and editor hosted on the site, Python loaded only when needed). New animated Python background: real code that types itself and two ribbons in the logo's colours. In English and German, the whole interface is translated, along with section titles, goals and summaries; statements and lessons are coming next.",
+             de: "Die Website erscheint jetzt sofort (Schriften und Editor auf der Website gehostet, Python wird nur bei Bedarf geladen). Neuer animierter Python-Hintergrund: echter Code, der sich selbst schreibt, und zwei Bänder in den Farben des Logos. Auf Englisch und Deutsch ist die ganze Oberfläche übersetzt, dazu Titel, Ziele und Zusammenfassungen der Abschnitte; Aufgabenstellungen und Lektionen folgen." },
+    action: { fr: "Choisir la langue", en: "Choose the language", de: "Sprache wählen" } },
   { id: "projets-pro-2026-12", date: "2026-12-13", type: "section", bandeau: true, lien: "#parcours",
     sections: ["s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s28","s29"],
     titre: { fr: "Nouveaux mini-projets et 6 nouveaux grands projets", en: "New mini-projects and 6 new major projects", de: "Neue Mini-Projekte und 6 neue große Projekte" },
