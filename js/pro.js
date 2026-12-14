@@ -98,7 +98,11 @@
   };
   let pop = null;
   function closePop() { if (pop) { pop.remove(); pop = null; document.querySelectorAll(".pro-ib[aria-expanded]").forEach((b) => b.setAttribute("aria-expanded", "false")); } }
-  function place(el, btn) { const r = btn.getBoundingClientRect(); el.style.top = r.bottom + 8 + "px"; el.style.right = Math.max(12, innerWidth - r.right) + "px"; }
+  function place(el, btn) { /* mobile-ui : le panneau reste toujours dans l'écran */
+    const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth || innerWidth, m = vw < 560 ? 8 : 12;
+    el.style.top = Math.round(r.bottom + 8) + "px"; el.style.right = "auto";
+    if (vw < 560) { el.style.left = m + "px"; el.style.width = (vw - 2 * m) + "px"; return; }
+    const w = el.offsetWidth; el.style.left = Math.round(Math.max(m, Math.min(r.right - w, vw - w - m))) + "px"; }
   document.addEventListener("click", (e) => { if (pop && !pop.contains(e.target) && !e.target.closest(".pro-ib")) closePop(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
   addEventListener("hashchange", closePop);
@@ -190,5 +194,20 @@
   addEventListener("hashchange", afterRoute);
   const app = document.getElementById("app");
   if (app) new MutationObserver(() => { tagSections(); }).observe(app, { childList: true });
+
+  /* mobile-ui : langue + cloche discrètes, cachées quand on descend, de retour quand on remonte */
+  (function () {
+    let lastY = scrollY, tick = false;
+    const tools = () => document.querySelector(".pro-tools");
+    function upd() {
+      tick = false; const t = tools(); if (!t) return;
+      const y = scrollY, dy = y - lastY;
+      if (pop || y < 60 || dy < -6) t.classList.remove("pro-hide");
+      else if (dy > 6) t.classList.add("pro-hide");
+      if (Math.abs(dy) > 6) lastY = y;
+    }
+    addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
+    addEventListener("hashchange", () => { const t = tools(); if (t) t.classList.remove("pro-hide"); lastY = scrollY; });
+  })();
   window.ProMaj = { open: () => bell && openMaj(bell), unread };
 })();

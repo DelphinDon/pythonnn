@@ -992,7 +992,8 @@
   /* ---------- rappels ---------- */
   const notifOK = () => "Notification" in window;
   function notify(title, body) {
-    const opts = { body, icon: "img/icon-192.png", badge: "img/icon-192.png", tag: "pythonnn-rappel", lang: "fr" };
+    if (window.I18N && I18N.t) { title = I18N.t(title); body = I18N.t(body); } /* notifications : traduites */
+    const opts = { body, icon: "img/icon-192.png", badge: "img/icon-192.png", tag: "pythonnn-rappel", lang: (window.I18N && I18N.lang) || "fr" };
     const fallback = () => { try { new Notification(title, opts); } catch (e) {} };
     if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, opts)).catch(fallback);
     else fallback();

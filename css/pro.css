@@ -185,3 +185,14 @@ code { border-radius: 4px; }
   .pro-banner span.txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pro-banner .x { margin-left: 0; flex: none; }
 }
+
+/* mobile-ui (14 déc. 2026) : langue + cloche discrètes */
+.pro-tools { max-width: 140px; transition: max-width .3s ease, opacity .25s ease, margin .3s ease; }
+.pro-tools.pro-hide { max-width: 0; opacity: 0; pointer-events: none; overflow: hidden; margin: 0 -3px; }
+.pro-tools .pro-ib { border-color: transparent; opacity: .72; }
+.pro-tools .pro-ib:hover, .pro-tools .pro-ib[aria-expanded="true"], .pro-tools .pro-ib:has(.pro-dot) { opacity: 1; }
+@media (max-width: 560px) {
+  .pro-pop { max-height: calc(100dvh - 150px); }
+  .pro-tools .pro-ib { min-width: 30px; height: 30px; padding: 0 5px; font-size: .72rem; }
+}
+@media (prefers-reduced-motion: reduce) { .pro-tools { transition: none; } }

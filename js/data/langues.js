@@ -1,6 +1,6 @@
 /* Pythonnn · traductions de l'interface (anglais, allemand).
    Le site est écrit en français ; js/i18n.js remplace à l'affichage chaque texte de l'interface
-   qui figure ici. Les leçons, énoncés, quiz et le livre restent en français pour l'instant.
+   qui figure ici. Le contenu (leçons, énoncés, quiz…) est traduit à part : js/data/contenu-en.js et contenu-de.js.
    AJOUTER UNE TRADUCTION : "texte français exact": ["English", "Deutsch"], */
 window.I18N_TITRES = {
   "Variables, types et conditions": ["Variables, types and conditions", "Variablen, Typen und Bedingungen"],

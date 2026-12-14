@@ -1,9 +1,9 @@
 /* Pythonnn — service worker : rend le site installable et utilisable hors ligne.
    - Fichiers du site : réseau d'abord (toujours la dernière version), copie de secours hors ligne.
    - Bibliothèques des CDN (versions figées) : cache d'abord, téléchargées une seule fois. */
-const VERSION = "pythonnn-v14-rapide";
+const VERSION = "pythonnn-v18-livres-notif";
 const SHELL = [
-  "css/pro.css", "js/pro.js", "js/i18n.js", "js/data/langues.js", "js/data/maj.js", "./",
+  "css/pro.css", "js/pro.js", "js/notif.js", "js/livre-langue.js", "js/i18n.js", "js/data/langues.js", "js/data/maj.js", "./",
   "index.html", "css/style.css", "favicon.svg", "manifest.webmanifest", "img/fond.svg", "img/fond-clair.svg",
   "img/icon-192.png", "js/app.js", "css/delais.css", "js/data/flash.js", "js/badges.js", "css/badges.css",
   "js/runner.js", "js/py-worker.js", "js/harness.py", "js/music.js", "js/podcast.js", "css/podcast.css",
@@ -12,7 +12,7 @@ const SHELL = [
   "js/data/quiz-plus.js", "css/atelier.css", "css/ecran.css", "js/vivant.js", "js/data/lecons.js", "js/apprentissage.js",
   "css/apprentissage.css", "css/vivant.css", "css/mobile.css", "js/data/difficulte.js", "css/anim.css", "js/anim.js",
   "css/fonts.css", "vendor/codemirror-5.65.16.min.js", "vendor/codemirror-5.65.16.min.css", "vendor/supabase-2.120.0.js", "fonts/inter-latin-400-normal.woff2", "fonts/inter-latin-500-normal.woff2",
-  "fonts/inter-latin-600-normal.woff2", "fonts/inter-tight-latin-600-normal.woff2", "fonts/jetbrains-mono-latin-400-normal.woff2", "js/nb.js", "js/data/langues-plus.js",
+  "fonts/inter-latin-600-normal.woff2", "fonts/inter-tight-latin-600-normal.woff2", "fonts/jetbrains-mono-latin-400-normal.woff2", "js/nb.js", "js/data/langues-plus.js", "js/data/langues-3.js",
 ];
 const CDN = /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 
@@ -49,3 +49,42 @@ self.addEventListener("notificationclick", (e) => {
     return self.clients.openWindow("./#accueil");
   }));
 });
+
+/* notifications (14 déc. 2026) : rappel du jour et annonces de mise à jour, même site fermé.
+   Réveil par Periodic Background Sync (js/notif.js l'inscrit) ; état recopié par la page dans le cache "pn-notif". */
+const NOTIF_URL = "/__pythonnn-notif.json";
+const NOTIF_TXT = {
+  fr: { serie: (n) => "Ta série de " + n + " jour" + (n > 1 ? "s" : "") + " t'attend", serieB: "Un seul défi aujourd'hui suffit pour la garder.",
+        heure: "C'est l'heure de coder !", heureB: "Un petit défi Python aujourd'hui ? Dix minutes suffisent.", nouveau: "Nouveau sur Pythonnn" },
+  en: { serie: (n) => "Your " + n + "-day streak is waiting", serieB: "Just one challenge today is enough to keep it.",
+        heure: "Time to code!", heureB: "A small Python challenge today? Ten minutes is enough.", nouveau: "New on Pythonnn" },
+  de: { serie: (n) => "Deine Serie von " + n + " Tag" + (n > 1 ? "en" : "") + " wartet", serieB: "Eine einzige Aufgabe heute reicht, um sie zu halten.",
+        heure: "Zeit zum Programmieren!", heureB: "Heute eine kleine Python-Aufgabe? Zehn Minuten reichen.", nouveau: "Neu auf Pythonnn" },
+};
+const jourCle = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+async function notifEtat() { try { const c = await caches.open("pn-notif"); const r = await c.match(NOTIF_URL); return r ? await r.json() : null; } catch (e) { return null; } }
+async function notifGarder(st) { const c = await caches.open("pn-notif"); await c.put(NOTIF_URL, new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } })); }
+async function notifTour() {
+  const st = await notifEtat(); if (!st) return;
+  const L = NOTIF_TXT[st.langue] || NOTIF_TXT.fr, now = new Date(), k = jourCle(now), opts = { icon: "img/icon-192.png", badge: "img/icon-192.png", lang: st.langue || "fr" };
+  const [hh, mm] = String(st.heure || "19:00").split(":").map(Number);
+  if (st.rappel && st.envoye !== k && !(st.faits || []).includes(k) && now.getHours() * 60 + now.getMinutes() >= hh * 60 + mm) {
+    st.envoye = k;
+    await self.registration.showNotification(st.serie ? L.serie(st.serie) : L.heure, Object.assign({ body: st.serie ? L.serieB : L.heureB, tag: "pythonnn-rappel", data: { url: "./#accueil" } }, opts));
+  }
+  try {
+    const txt = await (await fetch("js/data/maj.js", { cache: "no-store" })).text();
+    const m = txt.match(/\{\s*id:\s*"([^"]+)"[\s\S]*?titre:\s*\{([^}]*)\}/);
+    if (m) {
+      const id = m[1], connu = (st.majs || []).concat(st.lus || [], st.annonces || []);
+      if (!connu.includes(id)) {
+        const t = (re) => { const x = m[2].match(re); return x ? x[1] : ""; };
+        const titre = t(new RegExp((st.langue || "fr") + ':\\s*"([^"]*)"')) || t(/fr:\s*"([^"]*)"/);
+        st.annonces = (st.annonces || []).concat(id).slice(-20);
+        await self.registration.showNotification(L.nouveau, Object.assign({ body: titre, tag: "pythonnn-maj", data: { url: "./#accueil" } }, opts));
+      }
+    }
+  } catch (e) {}
+  await notifGarder(st);
+}
+self.addEventListener("periodicsync", (e) => { if (e.tag === "pythonnn-quotidien") e.waitUntil(notifTour()); });
