@@ -32,22 +32,34 @@
     swords: '<path d="M44 44l30 30M76 44L46 74M68 78l10-10M42 68l10 10"/>',
     star: '<path d="M60 40l6 12 13 2-9.5 9.5 2.5 13L60 70l-12 6.5 2.5-13L41 54l13-2z"/>',
   };
-  // Médaillon sobre : disque sombre, anneau fin à la couleur du rang, chiffre ou icône au trait.
-  function medal({ tier, shape, label, icon, sub }) {
-    const t = TIERS[tier], col = t.c, legend = tier === 4;
+  // pro-v4 (17/12/2026) : médaillon professionnel. Niveaux = rond, exploits = écusson hexagonal.
+  // Gagné : disque teinté à la couleur du rang, anneau plein, reflet discret. À gagner : anneau en pointillés, gris, petit cadenas.
+  let MID = 0;
+  function forme(r, hex) {
+    if (!hex) return { tag: "circle", attr: 'cx="60" cy="60" r="' + r + '"' };
+    const pts = [];
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 90); pts.push((60 + r * Math.cos(a)).toFixed(1) + "," + (60 + r * Math.sin(a)).toFixed(1)); }
+    return { tag: "polygon", attr: 'points="' + pts.join(" ") + '" stroke-linejoin="round"' };
+  }
+  function medal({ tier, shape, label, icon, sub, locked }) {
+    const t = TIERS[tier], hex = shape === "hex", legend = tier === 4 && !locked, id = "bm" + ++MID;
+    const col = locked ? "#5d6679" : t.c;
+    const ext = forme(hex ? 58 : 55, hex), inn = forme(hex ? 47 : 45, hex);
     const center = icon
-      ? '<g fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">' + ICONS[icon] + "</g>"
-      : '<text x="60" y="' + (sub ? 70 : 74) + '" text-anchor="middle" font-family="Inter Tight, Inter, system-ui, sans-serif" font-weight="600" font-size="' + (label.length > 1 ? 34 : 40) + '" letter-spacing="-1" fill="' + col + '">' + label + "</text>";
-    let ticks = "";
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r1 = 49, r2 = i % 6 === 0 ? 45 : 47;
-      ticks += '<line x1="' + (60 + r1 * Math.sin(a)).toFixed(1) + '" y1="' + (60 - r1 * Math.cos(a)).toFixed(1) + '" x2="' + (60 + r2 * Math.sin(a)).toFixed(1) + '" y2="' + (60 - r2 * Math.cos(a)).toFixed(1) + '"/>'; }
-    return '<svg class="bdg-svg" viewBox="0 0 120 120" aria-hidden="true">' +
-      '<circle cx="60" cy="60" r="56" fill="#10151f" stroke="#1e2533" stroke-width="2"/>' +
-      '<circle cx="60" cy="60" r="53" fill="none" stroke="' + (legend ? t.a : col) + '" stroke-width="2.5"/>' +
-      '<g stroke="' + col + '" stroke-opacity=".45" stroke-width="1.5" stroke-linecap="round">' + ticks + "</g>" +
-      (legend ? '<circle cx="60" cy="60" r="40" fill="none" stroke="' + t.b + '" stroke-opacity=".5" stroke-width="1"/>' : "") +
+      ? '<g fill="none" stroke="' + col + '" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 ' + (sub ? -4 : 0) + ')">' + ICONS[icon] + "</g>"
+      : '<text x="60" y="' + (sub ? 68 : 73) + '" text-anchor="middle" font-family="Inter Tight, Inter, system-ui, sans-serif" font-weight="600" font-size="' + (label.length > 1 ? 34 : 40) + '" letter-spacing="-1" fill="' + col + '">' + label + "</text>";
+    const defs = locked ? "" : '<defs><radialGradient id="' + id + 'g" cx="50%" cy="28%" r="75%"><stop offset="0" stop-color="' + t.c + '" stop-opacity=".30"/><stop offset=".62" stop-color="' + t.c + '" stop-opacity=".06"/><stop offset="1" stop-color="#0b0f17" stop-opacity="0"/></radialGradient>' +
+      (legend ? '<linearGradient id="' + id + 'l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#e9b949"/></linearGradient>' : "") + "</defs>";
+    const ring = legend ? "url(#" + id + "l)" : col;
+    return '<svg class="bdg-svg" viewBox="0 0 120 120" aria-hidden="true">' + defs +
+      "<" + ext.tag + " " + ext.attr + ' fill="#0f141d"/>' +
+      (locked ? "" : "<" + ext.tag + " " + ext.attr + ' fill="url(#' + id + 'g)"/>') +
+      "<" + ext.tag + " " + ext.attr + ' fill="none" stroke="' + (locked ? "#2f3849" : ring) + '" stroke-width="' + (locked ? 2 : 3) + '"' + (locked ? ' stroke-dasharray="3 6" stroke-linecap="round"' : "") + "/>" +
+      "<" + inn.tag + " " + inn.attr + ' fill="none" stroke="' + (locked ? "#252d3c" : col) + '" stroke-opacity="' + (locked ? 1 : 0.32) + '" stroke-width="1"/>' +
+      (locked ? "" : '<path d="M24 44a40 40 0 0 1 72 0" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="2" stroke-linecap="round"/>') +
       center +
-      (sub ? '<text x="60" y="90" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-weight="600" font-size="10" letter-spacing="1.5" fill="' + col + '">' + sub + "</text>" : "") +
+      (sub ? '<text x="60" y="' + (icon ? 88 : 88) + '" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-weight="600" font-size="10" letter-spacing="1.5" fill="' + col + '">' + sub + "</text>" : "") +
+      (locked ? '<g transform="translate(60 101)"><circle r="11" fill="#10151f" stroke="#2f3849" stroke-width="1.5"/><rect x="-4.5" y="-1.5" width="9" height="7" rx="1.5" fill="#5d6679"/><path d="M-2.8 -1.5v-2.2a2.8 2.8 0 0 1 5.6 0v2.2" fill="none" stroke="#5d6679" stroke-width="1.6"/></g>' : "") +
       "</svg>";
   }
 
@@ -63,7 +75,7 @@
       return {
         id: "niv-" + n, group: "niveau", title: "Niveau " + n, name: title, tier,
         how: n === 1 ? "Offert dès ton arrivée sur Pythonnn." : n === TITLES.length ? "Termine tout le parcours : les " + PN.ALL.length + " défis." : "Atteins " + PN.LV_T[i].toLocaleString("fr-FR") + " XP.",
-        svg: () => medal({ tier, shape: tier, label: String(n), sub: n === TITLES.length ? "MAX" : "" }),
+        svg: (lk) => medal({ tier, label: String(n), sub: n === TITLES.length ? "MAX" : "", locked: lk }),
         prog: () => { const x = PN.xp(); return [Math.min(x, PN.LV_T[i]), PN.LV_T[i]]; },
         ok: () => PN.level().n >= n,
       };
@@ -83,7 +95,7 @@
       { id: "section", title: "Section bouclée", name: "Une section terminée", tier: 1, icon: "check", how: "Réussis tous les défis d'une section.", prog: () => { const s = SECTIONS.find((x) => !x.challenges.every((c) => isDone(c.id))) || SECTIONS[0]; const n = s.challenges.filter((c) => isDone(c.id)).length; return SECTIONS.some((x) => x.challenges.every((c) => isDone(c.id))) ? [1, 1] : [n, s.challenges.length]; }, ok: () => SECTIONS.some((s) => s.challenges.every((c) => isDone(c.id))) },
       { id: "express", title: "Lecteur express", name: "Toutes les leçons Express lues", tier: 3, icon: "book", how: "Lis les " + nbLecons() + " leçons de Python Express jusqu'au bout.", prog: () => [lecLues(), nbLecons()], ok: () => lecLues() >= nbLecons() },
       { id: "duel", title: "Première victoire", name: "Ton premier défi entre joueurs gagné", tier: 2, icon: "swords", how: "Gagne un défi contre un autre joueur (onglet Défis, compte gratuit).", prog: () => [ls.get(KEY_DUEL, null) ? 1 : 0, 1], ok: () => !!ls.get(KEY_DUEL, null) },
-    ].map((b) => Object.assign(b, { group: "exploit", svg: () => medal({ tier: b.tier, shape: 1, icon: b.icon, sub: b.sub }) }));
+    ].map((b) => Object.assign(b, { group: "exploit", svg: (lk) => medal({ tier: b.tier, shape: "hex", icon: b.icon, sub: b.sub, locked: lk }) }));
     const ALLB = LEVELS.concat(EXPLOITS);
     PN.badges = ALLB;
 
@@ -154,35 +166,61 @@
         h("span", { class: "bdg-link-go", "aria-hidden": "true", text: "›" }));
     };
 
-    /* ---------- page #badges ---------- */
-    function card(b) {
+    /* ---------- page #badges (pro-v4, 17/12/2026 : cartes en ligne, rang, prochain badge, progression) ---------- */
+    const lg = () => (window.I18N && I18N.lang) || "fr";
+    const L3 = (fr, en, de) => (lg() === "en" ? en : lg() === "de" ? de : fr);
+    const LOC = () => (lg() === "en" ? "en-GB" : lg() === "de" ? "de-DE" : "fr-FR");
+    const RANG = [["Bronze", "Bronze", "Bronze"], ["Argent", "Silver", "Silber"], ["Or", "Gold", "Gold"], ["Platine", "Platinum", "Platin"], ["Légendaire", "Legendary", "Legendär"]];
+    const rang = (b) => L3(...RANG[b.tier]);
+    const COCHE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    function card(b, suivant) {
       const ok = b.ok(), seen = ls.get(KEY, {})[b.id];
       const [p, max] = b.prog ? b.prog() : [0, 1];
-      return h("div", { class: "bdg-card t-" + TIERS[b.tier].id + (ok ? " ok" : " locked") },
-        h("div", { class: "bdg-art", html: b.svg() }),
-        h("b", { text: b.title }),
-        h("span", { class: "bdg-name", text: b.group === "niveau" ? b.name : b.name }),
-        ok ? h("span", { class: "bdg-when", text: seen ? "Gagné le " + new Date(seen).toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { day: "numeric", month: "long" }) : "Gagné" })
-          : [h("span", { class: "bdg-how", text: b.how }),
-            max > 1 ? h("div", { class: "bar bdg-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(max), "aria-valuenow": String(p) }, h("i", { style: "width:" + Math.round((p / max) * 100) + "%" })) : null,
-            max > 1 ? h("span", { class: "bdg-p", text: p.toLocaleString("fr-FR") + " / " + max.toLocaleString("fr-FR") }) : null]);
+      return h("div", { class: "bdg-card t-" + TIERS[b.tier].id + (ok ? " ok" : " locked") + (suivant ? " p4-suivant" : ""), "aria-label": b.title + " · " + (ok ? L3("obtenu", "earned", "erhalten") : L3("à gagner", "to earn", "noch offen")) },
+        h("div", { class: "bdg-art", html: b.svg(!ok) }),
+        h("div", { class: "p4-bt" },
+          h("span", { class: "p4-tier", "data-noi18n": "", text: rang(b) + (b.group === "niveau" ? "" : " · " + L3("exploit", "achievement", "Erfolg")) }),
+          h("b", { text: b.title }),
+          h("span", { class: "bdg-name", text: b.name }),
+          ok ? h("span", { class: "bdg-when" }, h("i", { html: COCHE, style: "display:inline-flex" }), h("span", { text: seen ? "Gagné le " + new Date(seen).toLocaleDateString(LOC(), { day: "numeric", month: "long" }) : "Gagné" }))
+            : [h("span", { class: "bdg-how muted", text: b.how }),
+              max > 1 ? h("div", { class: "bar bdg-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(max), "aria-valuenow": String(p) }, h("i", { style: "width:" + Math.round((p / max) * 100) + "%" })) : null,
+              max > 1 ? h("span", { class: "bdg-p", text: p.toLocaleString(LOC()) + " / " + max.toLocaleString(LOC()) }) : null]));
     }
     function view() {
-      const got = earned();
+      const got = earned(), total = ALLB.length, pct = Math.round((got.length / total) * 100);
+      const next = LEVELS.find((b) => !b.ok());
       const v = h("section", { class: "view badges" });
+      let nextCard = null;
+      if (next) {
+        const [p, max] = next.prog(), dernier = next === LEVELS[LEVELS.length - 1];
+        nextCard = h("div", { class: "p4-next" },
+          h("div", { class: "bdg-art", html: next.svg(true) }),
+          h("div", { class: "t" },
+            h("div", { class: "k", "data-noi18n": "", text: L3("Prochain badge", "Next badge", "Nächstes Abzeichen") }),
+            h("h3", { "data-noi18n": "", text: next.title.replace("Niveau", L3("Niveau", "Level", "Stufe")) + " · " + (window.I18N && I18N.t ? I18N.t(next.name) : next.name) }),
+            h("p", { "data-noi18n": "", text: dernier ? L3("Termine tout le parcours pour l'obtenir.", "Finish the whole path to earn it.", "Schließe den ganzen Lernpfad ab, um es zu erhalten.")
+              : L3("Encore " + Math.max(0, max - p).toLocaleString(LOC()) + " XP à gagner.", Math.max(0, max - p).toLocaleString(LOC()) + " XP to go.", "Noch " + Math.max(0, max - p).toLocaleString(LOC()) + " XP.") }),
+            h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(max), "aria-valuenow": String(p) }, h("i", { style: "width:" + Math.round((p / max) * 100) + "%" }))));
+      }
+      const nbOk = (list) => list.filter((b) => b.ok()).length;
       v.append(
         h("div", { class: "bdg-head" },
           h("div", null,
             h("div", { class: "eyebrow", text: "Ta collection" }),
             h("h1", { text: "Mes badges" }),
-            h("p", { class: "muted", text: "Un badge par niveau atteint, et des badges d'exploit pour ta régularité, tes sections terminées, tes lectures et tes victoires. Les badges grisés t'indiquent comment les obtenir." })),
-          h("div", { class: "bdg-count" }, h("b", { text: String(got.length) }), h("span", { text: "/ " + ALLB.length + " badges" }))),
-        h("h2", { class: "bdg-h2", text: "Badges de niveau" }),
-        h("div", { class: "bdg-grid" }, LEVELS.map(card)),
-        h("h2", { class: "bdg-h2", text: "Exploits" }),
-        h("div", { class: "bdg-grid" }, EXPLOITS.map(card)));
+            h("p", { class: "muted", "data-noi18n": "", text: L3("Chaque niveau atteint et chaque exploit te rapporte un badge. Ceux qui restent à gagner t'indiquent comment les obtenir.", "Every level you reach and every achievement earns you a badge. The ones still to earn tell you how to get them.", "Jede erreichte Stufe und jeder Erfolg bringt dir ein Abzeichen. Die noch offenen zeigen dir, wie du sie bekommst.") })),
+          h("div", { class: "p4-bdg-sum", "data-noi18n": "" },
+            h("div", { class: "n" }, h("b", { text: String(got.length) }), h("span", { text: "/ " + total + " badges" })),
+            h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(got.length) }, h("i", { style: "width:" + pct + "%" })),
+            h("small", { text: pct + " % " + L3("de la collection", "of the collection", "der Sammlung") }))),
+        nextCard,
+        h("h2", { class: "bdg-h2" }, h("span", { text: "Badges de niveau" }), h("small", { "data-noi18n": "", text: nbOk(LEVELS) + " / " + LEVELS.length })),
+        h("div", { class: "bdg-grid" }, LEVELS.map((b) => card(b, b === next))),
+        h("h2", { class: "bdg-h2" }, h("span", { text: "Exploits" }), h("small", { "data-noi18n": "", text: nbOk(EXPLOITS) + " / " + EXPLOITS.length })),
+        h("div", { class: "bdg-grid" }, EXPLOITS.map((b) => card(b, false))));
       return v;
     }
-    PN.views.badges = () => ({ node: view(), view: "accueil" });
+    PN.views.badges = () => ({ node: view(), view: "badges" });
   }
 })();

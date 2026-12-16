@@ -56,13 +56,13 @@
     foot.replaceChildren(
       mk("div", { class: "p3-pied" },
         mk("div", { class: "p3-pied-marque" },
-          mk("div", { class: "p3-pied-nom", text: "Pythonnn" }),
+          mk("a", { class: "p3-pied-nom p4-pied-logo", href: "#accueil", "aria-label": "Pythonnn", html: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#151b27"/><rect x=".5" y=".5" width="31" height="31" rx="7.5" fill="none" stroke="#2a3345"/><path d="M8.5 23.5V14a5.5 5.5 0 0 1 5.5-5.5h6.5" stroke="#5b8def" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M23.5 8.5V18a5.5 5.5 0 0 1-5.5 5.5h-6.5" stroke="#e9b949" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><span>Pythonnn</span>' }),
           mk("p", { text: L("Apprendre Python en construisant, du premier programme au portfolio en ligne.", "Learn Python by building, from your first program to an online portfolio.", "Python lernen, indem man baut: vom ersten Programm bis zum Online-Portfolio.") }),
           mk("p", { class: "p3-pied-note", text: L("Ton code tourne dans ton navigateur. Tes progrès restent sur ton appareil, ou dans ton compte si tu en crées un.", "Your code runs in your browser. Your progress stays on your device, or in your account if you create one.", "Dein Code läuft im Browser. Dein Fortschritt bleibt auf deinem Gerät oder in deinem Konto, wenn du eines anlegst.") })),
         col(L("Apprendre", "Learn", "Lernen"), [["Parcours", "#parcours"], ["Python Express", "#apprendre"], [L("Écoute", "Listen", "Hören"), "#podcast"], [L("Le livre (PDF)", "The book (PDF)", "Das Buch (PDF)"), pdf, { target: "_blank", rel: "noopener" }]]),
         col("Pythonnn", [[L("À propos", "About", "Über"), "#apropos"], ["FAQ", "#apropos"], [L("Nouveautés", "What's new", "Neuigkeiten"), "#accueil", { onclick: nouveautes }], [L("Paramètres", "Settings", "Einstellungen"), "#parametres"]]),
         col(L("Légal", "Legal", "Rechtliches"), [[L("Mentions légales", "Legal notice", "Impressum"), "#mentions"], [L("Confidentialité", "Privacy", "Datenschutz"), "#mentions"]])),
-      mk("div", { class: "p3-pied-bas", text: "© 2026 Pythonnn · " + L("projet éducatif personnel", "personal educational project", "persönliches Bildungsprojekt") }),
+      mk("div", { class: "p3-pied-bas" }, mk("span", { text: "© 2026 Pythonnn · " + L("projet éducatif personnel", "personal educational project", "persönliches Bildungsprojekt") }), mk("span", { class: "p4-pied-tech", text: "Python 3.12 · " + L("dans ton navigateur", "in your browser", "im Browser") })),
       document.createComment(" Pythonnn · une création de DZ. Don'N "));
   }
 
@@ -83,6 +83,23 @@
     if (secs[0].phase >= 4) { const pa = a - 15, pb = b - 15; return (pa === pb ? L("Projet ", "Project ", "Projekt ") + pa : L("Projets ", "Projects ", "Projekte ") + pa + "-" + pb); }
     return "Sections " + a + "-" + b;
   };
+
+  /* pro-v4 : l'annonce « Nouveau » vient du centre des mises à jour (js/data/maj.js). Elle ne s'affiche que s'il reste
+     une nouveauté non lue ; un clic dessus, la croix ou l'ouverture de la cloche la marquent comme lue : elle ne revient plus. */
+  function annonce() {
+    const M = window.PRO_MAJ; if (!M) return null;
+    const m = M.unread().find((x) => x.bandeau); if (!m) return null;
+    const pk = (o) => (window.I18N && I18N.pick ? I18N.pick(o) : (o && o.fr) || "");
+    let box = null;
+    const vu = () => { M.markAll(); };
+    const href = m.livre ? "livre/Maitriser-Python.pdf" : (m.lien || "#accueil");
+    const a = mk("a", { class: "p3-annonce", href, "data-noi18n": "", target: m.livre ? "_blank" : null, rel: m.livre ? "noopener" : null,
+      html: '<span class="p3-tag">' + esc(L("Nouveau", "New", "Neu")) + '</span><span class="p4-txt">' + esc(pk(m.titre)) + "</span>",
+      onclick: (e) => { if (!m.livre && !m.lien) { e.preventDefault(); setTimeout(() => M.open(), 30); } vu(); } });
+    box = mk("div", { class: "p4-annonce" }, a, mk("button", { class: "p4-annonce-x", type: "button", "data-noi18n": "", "aria-label": L("Masquer l'annonce", "Dismiss", "Ausblenden"), title: L("Masquer l'annonce", "Dismiss", "Ausblenden"),
+      html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: vu }));
+    return box;
+  }
 
   /* ---------- 3. accueil : hero, chiffres, « Le parcours » ---------- */
   function accueil(view) {
@@ -105,7 +122,7 @@
       ? mk("h1", { class: "p3-h1", html: L("Apprends Python<br>comme un <span class=\"p3-accent\">professionnel</span>.", "Learn Python<br>like a <span class=\"p3-accent\">professional</span>.", "Lerne Python<br>wie ein <span class=\"p3-accent\">Profi</span>.") })
       : (h1 ? (h1.classList.add("p3-h1"), h1) : null);
     const gauche = mk("div", { class: "p3-hero-g" },
-      mk("a", { class: "p3-annonce", href: "#apprendre", html: '<span class="p3-tag">' + esc(L("Nouveau", "New", "Neu")) + "</span>" + esc(L("Livre disponible en français, anglais et allemand", "Book available in French, English and German", "Buch auf Französisch, Englisch und Deutsch")) }),
+      annonce(),
       neuf ? null : eyebrow,
       titre,
       neuf ? mk("p", { class: "p3-lead", text: L("Un parcours complet en français, du premier programme au portfolio en ligne. Tu écris du vrai code dans le navigateur, il est vérifié par des tests, et ton travail part sur ton GitHub.", "A complete path, from your first program to an online portfolio. You write real code in the browser, tests check it, and your work goes to your GitHub.", "Ein vollständiger Weg vom ersten Programm bis zum Online-Portfolio. Du schreibst echten Code im Browser, Tests prüfen ihn, und deine Arbeit landet auf deinem GitHub.") }) : (sub ? (sub.classList.add("p3-lead"), sub) : null),

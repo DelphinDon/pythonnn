@@ -90,6 +90,8 @@
   }
   const unread = () => MAJ.filter((m) => !lus.includes(m.id));
   const markAll = () => { lus = MAJ.map((m) => m.id); put(RK, lus); paintDot(); };
+  /* pro-v4 : l'annonce « Nouveau » de l'accueil (pro3.js) lit et marque l'état ici */
+  window.PRO_MAJ = { unread: () => unread(), markAll: () => { markAll(); hideBanner(); }, open: () => { if (bell) openMaj(bell); } };
   const LIVRE = "livre/Maitriser-Python.pdf";
   const KIND = { livre: ["Livre", "Book", "Buch"], section: ["Section", "Section", "Abschnitt"], site: ["Site", "Site", "Website"], podcast: ["Podcast", "Podcast", "Podcast"] };
   const fmt = (d) => { try { return new Date(d + "T12:00:00").toLocaleDateString(I.lang === "en" ? "en-GB" : I.lang === "de" ? "de-DE" : "fr-FR", { day: "numeric", month: "short" }); } catch (e) { return d; } };
@@ -131,7 +133,7 @@
     bell.setAttribute("aria-label", L("Mises à jour", "Updates", "Neuigkeiten") + (n ? " · " + n + " " + L("non lue(s)", "unread", "ungelesen") : ""));
     if (n && !dot) bell.append(mk("span", { class: "pro-dot" + (reduced() ? "" : " pulse") })); else if (!n && dot) dot.remove();
   }
-  function hideBanner() { const b = document.querySelector(".pro-banner"); if (b) b.remove(); }
+  function hideBanner() { document.querySelectorAll(".pro-banner, .p4-annonce").forEach((b) => b.remove()); }
   function banner() {
     const m = unread().find((x) => x.bandeau);
     if (!m || get(BK, "") === m.id) return;
@@ -187,7 +189,7 @@
     const tools = mk("div", { class: "pro-tools" }, langBtn, bell);
     const gear = stats.querySelector(".gear");
     gear ? stats.insertBefore(tools, gear) : stats.append(tools);
-    paintDot(); banner();
+    paintDot(); /* pro-v4 : plus de bandeau fin ; une seule annonce, sur l'accueil */
   }
   function afterRoute() { setTimeout(() => { reveal(); tagSections(); contentNote(); }, 30); }
   mount(); afterRoute();

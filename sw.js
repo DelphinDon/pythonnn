@@ -1,8 +1,9 @@
 /* Pythonnn — service worker : rend le site installable et utilisable hors ligne.
    - Fichiers du site : réseau d'abord (toujours la dernière version), copie de secours hors ligne.
    - Bibliothèques des CDN (versions figées) : cache d'abord, téléchargées une seule fois. */
-const VERSION = "pythonnn-v20-pro3";
+const VERSION = "pythonnn-v21-pro4";
 const SHELL = [
+  "css/pro4.css", "js/pro4.js",
   "css/pro3.css", "js/pro3.js",
   "css/pro2.css", "js/pro2.js",
   "css/pro.css", "js/pro.js", "js/notif.js", "js/livre-langue.js", "js/i18n.js", "js/data/langues.js", "js/data/maj.js", "./",

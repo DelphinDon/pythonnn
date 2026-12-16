@@ -14,6 +14,10 @@
      texte: { fr: "Chapitre 6 revu. Télécharge le nouveau PDF pour rester aligné avec le site.", en: "...", de: "..." },
      action: { fr: "Télécharger le livre", en: "Download the book", de: "Buch herunterladen" } }, */
 window.MAJ = [
+  { id: "pro4-2026-12", date: "2026-12-17", type: "site", lien: "#badges",
+    titre: { fr: "Menu complet, nouveaux badges, pied de page", en: "Full menu, new badges, new footer", de: "Vollständiges Menü, neue Abzeichen, neue Fußzeile" },
+    texte: { fr: "Le bouton « Plus » de la barre de navigation mène à tout le site, sur téléphone comme sur ordinateur (Paramètres, compte, badges, Écoute, Défis…). Les badges ont un nouveau dessin et indiquent le prochain à gagner.", en: "The \u201cMore\u201d button in the navigation bar leads to the whole site, on phone and computer (Settings, account, badges, Listen, Challenges…). Badges have a new design and show the next one to earn.", de: "Der Knopf \u201eMehr\u201c in der Navigation führt zur ganzen Website, auf Handy und Computer (Einstellungen, Konto, Abzeichen, Hören, Duelle…). Die Abzeichen haben ein neues Design und zeigen das nächste Ziel." },
+    action: { fr: "Voir mes badges", en: "See my badges", de: "Meine Abzeichen" } },
   { id: "pro3-2026-12", date: "2026-12-16", type: "site", bandeau: true, lien: "#parcours",
     titre: { fr: "Nouvelle mise en page et règle de passage", en: "New layout and a new rule to move on", de: "Neues Layout und neue Regel zum Weiterkommen" },
     texte: { fr: "Accueil, sections, exercices et paramètres reprennent la nouvelle mise en page. Désormais, une section s'ouvre seulement quand la précédente est finie à 100 %, mini-projets compris.", en: "Home, sections, exercises and settings use the new layout. From now on, a section opens only when the previous one is 100% finished, mini-projects included.", de: "Startseite, Abschnitte, Übungen und Einstellungen nutzen das neue Layout. Ab jetzt öffnet sich ein Abschnitt erst, wenn der vorherige zu 100 % fertig ist, Mini-Projekte inklusive." },
