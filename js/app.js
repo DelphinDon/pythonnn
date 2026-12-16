@@ -213,7 +213,7 @@
   const sectionDone = (s) => s.challenges.every((c) => isDone(c.id));
   const sectionCount = (s) => s.challenges.filter((c) => isDone(c.id)).length;
 /* refonte-deblocage */
-  // Chapitres (phases 1-3) : défis du cours dans l'ordre, puis mini-projets au choix (2 suffisent pour valider).
+  // Chapitres (phases 1-3) : défis du cours dans l'ordre, puis TOUS les mini-projets (section finie à 100 %, demande du 16/12/2026).
   // Grands projets (phase 4) : tous ouverts une fois les chapitres validés, étapes dans l'ordre.
   // Portfolio (phase 5) : après 3 grands projets terminés.
   const isMini = (c) => c.type === "mini";
@@ -221,7 +221,7 @@
   function sectionValid(s) {
     if (s.phase >= 4) return sectionDone(s);
     const minis = s.challenges.filter(isMini);
-    return s.challenges.every((c) => isMini(c) || isDone(c.id)) && minis.filter((c) => isDone(c.id)).length >= Math.min(MINIS_REQUIS, minis.length);
+    return s.challenges.every((c) => isDone(c.id)); // pro3 : tout, mini-projets compris
   }
   function sectionUnlocked(s) {
     const i = SECTIONS.indexOf(s); if (i <= 0) return true;
@@ -1182,7 +1182,7 @@
   function viewPath() {
     const v = h("section", { class: "view" },
       h("div", null, h("div", { class: "eyebrow", text: NB_SECTIONS + " sections · " + ALL.length + " défis · un chapitre du livre par section" }), h("h1", { style: "margin-top:6px", text: "Ton parcours" }),
-        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "Dans chaque chapitre, réussis les défis du cours puis au moins 2 mini-projets au choix pour ouvrir le suivant. Ensuite, les grands projets sont tous ouverts : choisis ceux qui te parlent. Le portfolio s'ouvre après 3 grands projets." })));
+        h("p", { class: "muted", style: "max-width:65ch;margin-top:6px", text: "Dans chaque chapitre, réussis les défis du cours puis tous les mini-projets : le chapitre suivant s'ouvre quand le chapitre est fini à 100 %. Ensuite, les grands projets sont tous ouverts : choisis ceux qui te parlent. Le portfolio s'ouvre après 3 grands projets." })));
     for (const p of PHASES) {
       const secs = SECTIONS.filter((s) => s.phase === p.id);
       const cs = secs.flatMap((s) => s.challenges), d = cs.filter((c) => isDone(c.id)).length;
@@ -1235,7 +1235,7 @@
       return a;
     }));
 
-    v.append(h("div", { class: "two" }, lesson, h("div", { style: "display:flex;flex-direction:column;gap:12px" }, h("h2", { text: "Défis à réussir" }), s.phase <= 3 && s.challenges.some(isMini) ? h("p", { class: "muted", style: "margin:0;font-size:0.8667rem", text: "Mini-projets au choix : réussis-en au moins " + Math.min(MINIS_REQUIS, s.challenges.filter(isMini).length) + " pour ouvrir la section suivante. Les autres restent disponibles quand tu veux." }) : null, list)));
+    v.append(h("div", { class: "two" }, lesson, h("div", { style: "display:flex;flex-direction:column;gap:12px" }, h("h2", { text: "Défis à réussir" }), s.phase <= 3 && s.challenges.some(isMini) ? h("p", { class: "muted", style: "margin:0;font-size:0.8667rem", text: "Réussis tous les exercices puis tous les mini-projets : la section suivante s'ouvre quand celle-ci est finie à 100 %." }) : null, list)));
 
     const chk = (key, label) => h("li", null, h("label", null,
       h("input", { type: "checkbox", id: "vs-" + s.id + key, checked: !!S.vs[s.id + key], onchange: (e) => { if (e.target.checked) { S.vs[s.id + key] = true; bumpDay("a"); } else delete S.vs[s.id + key]; save(); renderTop("parcours"); } }),

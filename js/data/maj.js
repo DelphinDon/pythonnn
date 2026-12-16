@@ -14,6 +14,10 @@
      texte: { fr: "Chapitre 6 revu. Télécharge le nouveau PDF pour rester aligné avec le site.", en: "...", de: "..." },
      action: { fr: "Télécharger le livre", en: "Download the book", de: "Buch herunterladen" } }, */
 window.MAJ = [
+  { id: "pro3-2026-12", date: "2026-12-16", type: "site", bandeau: true, lien: "#parcours",
+    titre: { fr: "Nouvelle mise en page et règle de passage", en: "New layout and a new rule to move on", de: "Neues Layout und neue Regel zum Weiterkommen" },
+    texte: { fr: "Accueil, sections, exercices et paramètres reprennent la nouvelle mise en page. Désormais, une section s'ouvre seulement quand la précédente est finie à 100 %, mini-projets compris.", en: "Home, sections, exercises and settings use the new layout. From now on, a section opens only when the previous one is 100% finished, mini-projects included.", de: "Startseite, Abschnitte, Übungen und Einstellungen nutzen das neue Layout. Ab jetzt öffnet sich ein Abschnitt erst, wenn der vorherige zu 100 % fertig ist, Mini-Projekte inklusive." },
+    action: { fr: "Voir mon parcours", en: "See my path", de: "Mein Lernpfad" } },
   { id: "pro2-2026-12", date: "2026-12-16", type: "site", bandeau: true, lien: "#badges",
     titre: { fr: "Nouveau design : plus sobre, plus pro", en: "New design: cleaner and more professional", de: "Neues Design: schlichter und professioneller" },
     texte: { fr: "Fond plus calme avec du vrai code Python, nouveaux badges, nouvelle icône de l'application. Ta progression ne change pas.", en: "A calmer background with real Python code, new badges and a new app icon. Your progress stays the same.", de: "Ruhigerer Hintergrund mit echtem Python-Code, neue Abzeichen und ein neues App-Symbol. Dein Fortschritt bleibt gleich." },
