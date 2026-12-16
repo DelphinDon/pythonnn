@@ -293,7 +293,7 @@
     const side = h("div", { class: "wlc-side" });
     const nb = (n, t) => h("li", null, h("b", { text: n }), h("span", { text: t }));
     const hero = h("div", { class: "wlc-hero" },
-      h("div", { class: "wlc-logo", html: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#182437"/><path d="M9 21c0-3 2-5 5-5h4c2 0 3-1 3-3V9" stroke="#4f8fd6" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M23 11c0 3-2 5-5 5h-4c-2 0-3 1-3 3v4" stroke="#f2c84b" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="21" cy="7.5" r="1.6" fill="#4f8fd6"/><circle cx="11" cy="24.5" r="1.6" fill="#f2c84b"/></svg><span>Python<b>nn</b></span>' }),
+      h("div", { class: "wlc-logo", html: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#151b27"/><rect x=".5" y=".5" width="31" height="31" rx="7.5" fill="none" stroke="#2a3345"/><path d="M8.5 23.5V14a5.5 5.5 0 0 1 5.5-5.5h6.5" stroke="#5b8def" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M23.5 8.5V18a5.5 5.5 0 0 1-5.5 5.5h-6.5" stroke="#e9b949" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><span>Python<b>nn</b></span>' }),
       h("div", { class: "eyebrow", text: "Bienvenue" }),
       h("h1", { id: "wlc-t", html: "Apprends Python en écrivant <em>du vrai code</em>" }),
       h("p", { class: "muted", text: "Des premières lignes aux projets professionnels : chaque défi est vérifié automatiquement dans ton navigateur, et la suite se débloque quand ton code fonctionne." }),
@@ -754,7 +754,7 @@
   const plain = (t) => String(t || "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
   const cell = (t) => String(t).replace(/\|/g, "-");
   const mdLink = (text, path) => "[" + cell(text) + "](" + encodeURI(path) + ")";
-  const stat = (c) => (PN.isDone(c.id) ? "✅ réussi" : "🚧 en cours");
+  const stat = (c) => (PN.isDone(c.id) ? "réussi" : "en cours");
   const today = () => new Date().toLocaleDateString((window.I18N && I18N.lang === "en" ? "en-GB" : window.I18N && I18N.lang === "de" ? "de-DE" : "fr-FR"), { day: "numeric", month: "long", year: "numeric" });
 
   function readmeRoot(g, has) {
@@ -1331,7 +1331,7 @@
       const st = duelState(d);
       const { data: codes } = await sb.from("duel_codes").select("player,code").eq("duel_id", id);
       const codeOf = (pid) => ((codes || []).find((x) => x.player === pid) || {}).code || "";
-      const col = (title, s, pid) => h("div", { class: "duel-res-col" + (d.winner === pid ? " winner" : "") }, h("b", { text: title + (d.winner === pid ? " 🏆" : "") }), h("span", { class: "muted", text: myLine(d, s) }),
+      const col = (title, s, pid) => h("div", { class: "duel-res-col" + (d.winner === pid ? " winner" : "") }, h("b", { text: title + (d.winner === pid ? " · gagnant" : "") }), h("span", { class: "muted", text: myLine(d, s) }),
         h("pre", { class: "code", html: PN.highlight(codeOf(pid) || "# (pas de code)") }));
       const again = h("button", { class: "btn go", type: "button", text: "Revanche" });
       again.addEventListener("click", () => busyBtn(again, "…", async () => { const { data, error } = await sb.rpc("duel_creer", { p_challenge: d.challenge, p_public: false }); if (error) { toast(frError(error)); return; } inviteModal(data, false); location.hash = "#duel-" + data; }));

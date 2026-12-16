@@ -14,6 +14,10 @@
      texte: { fr: "Chapitre 6 revu. Télécharge le nouveau PDF pour rester aligné avec le site.", en: "...", de: "..." },
      action: { fr: "Télécharger le livre", en: "Download the book", de: "Buch herunterladen" } }, */
 window.MAJ = [
+  { id: "pro2-2026-12", date: "2026-12-16", type: "site", bandeau: true, lien: "#badges",
+    titre: { fr: "Nouveau design : plus sobre, plus pro", en: "New design: cleaner and more professional", de: "Neues Design: schlichter und professioneller" },
+    texte: { fr: "Fond plus calme avec du vrai code Python, nouveaux badges, nouvelle icône de l'application. Ta progression ne change pas.", en: "A calmer background with real Python code, new badges and a new app icon. Your progress stays the same.", de: "Ruhigerer Hintergrund mit echtem Python-Code, neue Abzeichen und ein neues App-Symbol. Dein Fortschritt bleibt gleich." },
+    action: { fr: "Voir mes badges", en: "See my badges", de: "Meine Abzeichen" } },
   { id: "livre-en-de-2026-12", date: "2026-12-14", type: "livre", livre: true, bandeau: true,
     titre: { fr: "Le livre existe maintenant en anglais et en allemand", en: "The book is now available in English: Mastering Python", de: "Das Buch gibt es jetzt auf Deutsch: Python meistern" },
     texte: { fr: "« Mastering Python » (anglais) et « Python meistern » (allemand) : le livre complet, 14 grands projets et solutions. Quand le site est en anglais ou en allemand, le bouton du livre ouvre la bonne version, à la bonne page. Le code reste en français, comme sur le site.",

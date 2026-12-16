@@ -43,7 +43,7 @@ Pythonnn est un site gratuit pour apprendre Python en français, ouvert à tous,
 - **Ma musique de travail** : chacun ajoute ses propres morceaux depuis son ordinateur ou son téléphone (gardés dans le navigateur), avec un minuteur de concentration. Le lecteur se réduit en une petite bulle et se rouvre d'un geste.
 - **Le livre à télécharger** (PDF), directement depuis la page d'accueil.
 - **« Maîtriser Python, le podcast »** : la version audio du livre, un épisode par chapitre (24 épisodes, environ 2 h 45). L'épisode N = le chapitre N = la section N. Lecteur qui continue pendant la navigation, reprise là où on s'était arrêté, vitesse de lecture (0,8× à 2×), enchaînement automatique, commandes sur l'écran verrouillé et dans le casque, et épisodes à garder sur l'appareil pour les écouter hors ligne. Textes adaptés à l'oral (le code est expliqué, pas dicté), voix de synthèse française.
-- **Pages « À propos et FAQ » et « Mentions légales et confidentialité »**, et un bel aperçu quand on partage le lien (réseaux sociaux, messageries) : image `img/apercu-v2.jpg` (1200 × 630).
+- **Pages « À propos et FAQ » et « Mentions légales et confidentialité »**, et un bel aperçu quand on partage le lien (réseaux sociaux, messageries) : image `img/apercu-v3.jpg` (1200 × 630).
 - **Mesure d'audience anonyme** avec Vercel Web Analytics (sans cookie, sans identifier personne) : nombre de visiteurs, pages vues, pays, appareils. Résultats dans Vercel, onglet Analytics. Expliquée dans la page confidentialité.
 - **Accessible** : navigation au clavier, lien « Aller au contenu », contrastes vérifiés, mise en page testée sur téléphone.
 - **Image de fond** « constellation de code » et un petit secret caché quelque part dans le site…
@@ -66,7 +66,7 @@ pythonnn/
 ├── sw.js                  # le service worker (hors ligne, notifications)
 ├── img/icon-*.png         # les icônes de l'application
 ├── img/fond.svg            # l'image de fond
-├── img/apercu.jpg          # l'image d'aperçu du lien partagé
+├── img/apercu-v3.jpg       # l'image d'aperçu du lien partagé
 ├── livre/                  # le livre en PDF (téléchargeable depuis l'accueil)
 ├── audio/                  # le podcast : episode-00.mp3 à episode-23.mp3 (MP3 mono 48 kbit/s, 2 à 4 Mo chacun)
 ├── vercel.json             # réglages d'hébergement (cache)

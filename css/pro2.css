@@ -1,0 +1,40 @@
+/* Pythonnn — version pro 2 (16 décembre 2026), d'après les maquettes validées.
+   Chargé en DERNIER. Fond plus calme + colonnes de vrai code Python, cartes plates,
+   badges sobres (médaillons à anneau), plus aucun emoji dans l'interface. */
+
+/* ---------- fond : grille + halos gardés, animation actuelle adoucie, code qui défile ---------- */
+#pro-bg { opacity: .5; }
+#pn-code-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; display: flex; gap: 56px; padding: 0 40px;
+  opacity: .085; -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent); mask-image: linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent); }
+#pn-code-bg .col { flex: 1 1 0; min-width: 0; font: 400 13px/26px "JetBrains Mono", ui-monospace, monospace; color: #8b93a5; white-space: pre; animation: pn-defile linear infinite; }
+#pn-code-bg .k { color: #8fb3f7; } #pn-code-bg .s { color: #e9b949; } #pn-code-bg .b { color: #3fb68b; } #pn-code-bg .c { color: #5d6678; } #pn-code-bg .d { color: #b7a3f0; }
+@keyframes pn-defile { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+:root[data-bg="off"] #pn-code-bg { display: none; }
+:root[data-theme="light"] #pn-code-bg { opacity: .06; }
+:root[data-theme="light"] #pn-code-bg .col { color: #2e3545; }
+:root[data-motion="reduce"] #pn-code-bg .col { animation: none; }
+@media (max-width: 760px) { #pn-code-bg { gap: 28px; padding: 0 16px; } #pn-code-bg .col:nth-child(n+3) { display: none; } }
+
+/* ---------- visite guidée : pas d'emoji ---------- */
+.tour-ic { display: none !important; }
+
+/* ---------- badges : médaillons sobres ---------- */
+.bdg-card { border-radius: 12px !important; background: var(--surface) !important; border: 1px solid var(--line) !important; padding: 20px 14px 16px !important; transition: border-color .2s, transform .2s; }
+.bdg-card.ok::before { display: none !important; }
+.bdg-card.ok:hover { border-color: var(--line-2) !important; transform: translateY(-2px); }
+.bdg-art { width: 76px !important; height: 76px !important; filter: none !important; margin-bottom: 10px !important; }
+.bdg-card.ok:hover .bdg-art { transform: none !important; }
+.bdg-card b { font-weight: 600 !important; }
+.bdg-when { color: var(--muted) !important; }
+.bdg-card.locked .bdg-art { filter: grayscale(1) !important; opacity: .35 !important; }
+.bdg-count { border-radius: 12px !important; border-color: var(--line) !important; }
+.bdg-count b { font-weight: 600 !important; color: var(--fg) !important; }
+.bdg-chip { filter: none !important; }
+.bdg-link { border-radius: 10px !important; border-color: var(--line) !important; }
+.bdg-link:hover { border-color: var(--line-2) !important; }
+.bdg-link-go { color: var(--muted) !important; }
+.bdg-rays { display: none !important; }
+.bdg-big { filter: none !important; }
+.bdg-mini { filter: none !important; }
+:root[data-motion="reduce"] .bdg-card { transition: none; }
+@media (max-width: 620px) { .bdg-art { width: 64px !important; height: 64px !important; } }

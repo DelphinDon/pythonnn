@@ -1,8 +1,9 @@
 /* Pythonnn — service worker : rend le site installable et utilisable hors ligne.
    - Fichiers du site : réseau d'abord (toujours la dernière version), copie de secours hors ligne.
    - Bibliothèques des CDN (versions figées) : cache d'abord, téléchargées une seule fois. */
-const VERSION = "pythonnn-v18-livres-notif";
+const VERSION = "pythonnn-v19-pro2";
 const SHELL = [
+  "css/pro2.css", "js/pro2.js",
   "css/pro.css", "js/pro.js", "js/notif.js", "js/livre-langue.js", "js/i18n.js", "js/data/langues.js", "js/data/maj.js", "./",
   "index.html", "css/style.css", "favicon.svg", "manifest.webmanifest", "img/fond.svg", "img/fond-clair.svg",
   "img/icon-192.png", "js/app.js", "css/delais.css", "js/data/flash.js", "js/badges.js", "css/badges.css",

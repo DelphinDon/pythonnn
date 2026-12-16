@@ -17,46 +17,37 @@
 
   /* ---------- dessin des badges (SVG, sans emoji) ---------- */
   const TIERS = [
-    { id: "bronze", name: "Bronze", a: "#f0b27a", b: "#a0582a", c: "#5c2f12", glow: "#e39a5c" },
-    { id: "argent", name: "Argent", a: "#f4f7fb", b: "#9aa7b8", c: "#4a5566", glow: "#c9d3e0" },
-    { id: "or", name: "Or", a: "#ffe58a", b: "#d9a521", c: "#7a5300", glow: "#f5c84b" },
-    { id: "platine", name: "Platine", a: "#d8fbff", b: "#5fb8d6", c: "#1d4e66", glow: "#8fdcf0" },
-    { id: "pythonnn", name: "Légendaire", a: "#ffd84d", b: "#4f8fd6", c: "#14294d", glow: "#7fb2ff" },
+    { id: "bronze", name: "Bronze", a: "#c98a5a", b: "#c98a5a", c: "#c98a5a", glow: "#c98a5a" },
+    { id: "argent", name: "Argent", a: "#b7becb", b: "#b7becb", c: "#b7becb", glow: "#b7becb" },
+    { id: "or", name: "Or", a: "#e9b949", b: "#e9b949", c: "#e9b949", glow: "#e9b949" },
+    { id: "platine", name: "Platine", a: "#8fb3f7", b: "#8fb3f7", c: "#8fb3f7", glow: "#8fb3f7" },
+    { id: "pythonnn", name: "Légendaire", a: "#5b8def", b: "#e9b949", c: "#e9b949", glow: "#5b8def" },
   ];
   const tierOfLevel = (n) => (n <= 3 ? 0 : n <= 6 ? 1 : n <= 9 ? 2 : n === 10 ? 3 : 4);
-  const SHAPES = [
-    "M60 8a52 52 0 1 1 0 104A52 52 0 0 1 60 8z", // cercle
-    "M60 6l46.8 27v54L60 114 13.2 87V33z", // hexagone
-    "M60 6l44 14v34c0 30-18.5 50.5-44 60C34.5 104.5 16 84 16 54V20z", // écu
-    "M60 4l14 14h20v20l14 14-14 14v20H74l-14 14-14-14H26V66L12 52l14-14V18h20z", // étoile à 8 pointes
-    "M60 4l14 14h20v20l14 14-14 14v20H74l-14 14-14-14H26V66L12 52l14-14V18h20z",
-  ];
   const ICONS = {
-    flag: '<path d="M44 82V38m0 2c10-6 18 6 30 0v22c-12 6-20-6-30 0"/>',
-    flame: '<path d="M60 34c2 9 13 13 13 26a13 13 0 0 1-26 0c0-5 2.5-9 5-11.5 0 5 2.5 7.5 5 7.5 0-7.5-2.5-14 3-22z"/>',
-    check: '<path d="M40 52h40M40 64h40M40 76h24"/><path d="M45 40l5 5 10-10"/>',
-    book: '<path d="M38 40c8-3 15-3 22 2v40c-7-5-14-5-22-2zM82 40c-8-3-15-3-22 2v40c7-5 14-5 22-2z"/>',
-    swords: '<path d="M40 40l32 32M80 40L48 72M66 78l12-12M42 66l12 12M38 82l6-6M82 82l-6-6"/>',
-    star: '<path d="M60 36l7 14 15 2-11 11 3 15-14-7-14 7 3-15-11-11 15-2z"/>',
+    flag: '<path d="M46 80V40m0 2c9-5 17 5 28 0v20c-11 5-19-5-28 0"/>',
+    flame: '<path d="M60 36c2 8 12 12 12 24a12 12 0 0 1-24 0c0-5 2.5-8 4.5-10.5 0 4.5 2.5 7 4.5 7 0-7-2-13 3-20.5z"/>',
+    check: '<path d="M44 62l11 11 22-24"/>',
+    book: '<path d="M40 44c7-3 13-3 20 2v34c-7-5-13-5-20-2zM80 44c-7-3-13-3-20 2v34c7-5 13-5 20-2z"/>',
+    swords: '<path d="M44 44l30 30M76 44L46 74M68 78l10-10M42 68l10 10"/>',
+    star: '<path d="M60 40l6 12 13 2-9.5 9.5 2.5 13L60 70l-12 6.5 2.5-13L41 54l13-2z"/>',
   };
-  let uid = 0;
+  // Médaillon sobre : disque sombre, anneau fin à la couleur du rang, chiffre ou icône au trait.
   function medal({ tier, shape, label, icon, sub }) {
-    const t = TIERS[tier], id = "bg" + ++uid;
-    const shp = SHAPES[shape];
+    const t = TIERS[tier], col = t.c, legend = tier === 4;
     const center = icon
-      ? '<g fill="none" stroke="' + t.c + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' + ICONS[icon] + "</g>"
-      : '<text x="60" y="' + (label.length > 1 ? 72 : 74) + '" text-anchor="middle" font-family="Sora, Inter, system-ui, sans-serif" font-weight="800" font-size="' + (label.length > 1 ? 38 : 44) + '" fill="' + t.c + '">' + label + "</text>";
+      ? '<g fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">' + ICONS[icon] + "</g>"
+      : '<text x="60" y="' + (sub ? 70 : 74) + '" text-anchor="middle" font-family="Inter Tight, Inter, system-ui, sans-serif" font-weight="600" font-size="' + (label.length > 1 ? 34 : 40) + '" letter-spacing="-1" fill="' + col + '">' + label + "</text>";
+    let ticks = "";
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r1 = 49, r2 = i % 6 === 0 ? 45 : 47;
+      ticks += '<line x1="' + (60 + r1 * Math.sin(a)).toFixed(1) + '" y1="' + (60 - r1 * Math.cos(a)).toFixed(1) + '" x2="' + (60 + r2 * Math.sin(a)).toFixed(1) + '" y2="' + (60 - r2 * Math.cos(a)).toFixed(1) + '"/>'; }
     return '<svg class="bdg-svg" viewBox="0 0 120 120" aria-hidden="true">' +
-      "<defs>" +
-      '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + t.a + '"/><stop offset=".55" stop-color="' + t.b + '"/><stop offset="1" stop-color="' + t.c + '"/></linearGradient>' +
-      '<linearGradient id="' + id + 'i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="' + t.a + '" stop-opacity=".9"/></linearGradient>' +
-      '<clipPath id="' + id + 'c"><path d="' + shp + '"/></clipPath>' +
-      "</defs>" +
-      '<path d="' + shp + '" fill="url(#' + id + 'g)"/>' +
-      '<g clip-path="url(#' + id + 'c)"><path class="bdg-shine" d="M-20 120L60 -20h22L2 120z" fill="#fff" opacity=".22"/></g>' +
-      '<g transform="translate(60 60) scale(.74) translate(-60 -60)"><path d="' + shp + '" fill="url(#' + id + 'i)" stroke="' + t.c + '" stroke-opacity=".35" stroke-width="2"/></g>' +
+      '<circle cx="60" cy="60" r="56" fill="#10151f" stroke="#1e2533" stroke-width="2"/>' +
+      '<circle cx="60" cy="60" r="53" fill="none" stroke="' + (legend ? t.a : col) + '" stroke-width="2.5"/>' +
+      '<g stroke="' + col + '" stroke-opacity=".45" stroke-width="1.5" stroke-linecap="round">' + ticks + "</g>" +
+      (legend ? '<circle cx="60" cy="60" r="40" fill="none" stroke="' + t.b + '" stroke-opacity=".5" stroke-width="1"/>' : "") +
       center +
-      (sub ? '<text x="60" y="98" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-weight="700" font-size="11" letter-spacing="1" fill="' + t.c + '">' + sub + "</text>" : "") +
+      (sub ? '<text x="60" y="90" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-weight="600" font-size="10" letter-spacing="1.5" fill="' + col + '">' + sub + "</text>" : "") +
       "</svg>";
   }
 
